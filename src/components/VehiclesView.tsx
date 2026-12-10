@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -6,6 +6,7 @@ import {
   CalendarClock,
   CheckCircle2,
   Edit3,
+  Fuel,
   Loader2,
   Plus,
   Save,
@@ -36,13 +37,15 @@ import {
   daysBetween,
   formatCompactVND,
   formatDateVN,
+  formatFuelNorm,
   formatKm,
+  formatMonthLabel,
   formatShortMonth,
   formatVND,
   REFERENCE_TODAY,
 } from '../utils/format';
+import { computeFuelNormPer100Km } from '../utils/analytics';
 import { PlateInput, VietnamesePlateBadge } from './PlateInput';
-import { isVehicleAssignedToUser } from '../utils/plate';
 import { OrdersTable } from './OrdersTable';
 import {
   buildDepartmentOptions,
@@ -50,17 +53,6 @@ import {
   resolveDepartmentInput,
 } from '../utils/departments';
 import { DepartmentSelectField } from './DepartmentSelectField';
-import {
-  fetchAllMemberProfiles,
-  filterMembersByPlate,
-  MemberProfileRow,
-} from '../utils/memberActions';
-import {
-  DeleteMemberModal,
-  ResetPasswordModal,
-  TransferMemberModal,
-  VehicleMembersCard,
-} from './MemberActionModals';
 
 const CUSTOM_TYPE_VALUE = '__CUSTOM__';
 
@@ -156,7 +148,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [fTypePreset, setFTypePreset] = useState<string>(VEHICLE_TYPE_PRESETS[0]);
   const [fCustomType, setFCustomType] = useState('');
   const [fBrand, setFBrand] = useState('');
-  const [fDriverId, setFDriverId] = useState('');
+  const [fDriverName, setFDriverName] = useState('');
   const [fDept, setFDept] = useState('');
   const [fCustomDept, setFCustomDept] = useState('');
   const [fDeptError, setFDeptError] = useState('');
@@ -164,36 +156,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [fRegDueDate, setFRegDueDate] = useState(addDaysISO(REFERENCE_TODAY, 180));
   const [fError, setFError] = useState('');
 
-  // Admin-only existing member profiles & action modals
-  const [allMembers, setAllMembers] = useState<MemberProfileRow[]>([]);
-  const [membersLoading, setMembersLoading] = useState(false);
-  const [membersError, setMembersError] = useState<string | null>(null);
-  const [transferMemberTarget, setTransferMemberTarget] = useState<MemberProfileRow | null>(null);
-  const [resetPwdMemberTarget, setResetPwdMemberTarget] = useState<MemberProfileRow | null>(null);
-  const [deleteMemberTarget, setDeleteMemberTarget] = useState<MemberProfileRow | null>(null);
-
   const departmentOptions = useMemo(
     () => buildDepartmentOptions(vehicles, { excludeLegacy: true }),
     [vehicles]
   );
-
-  const refreshMembers = useCallback(async () => {
-    if (!isAdmin) return;
-    setMembersLoading(true);
-    setMembersError(null);
-    const { members, error } = await fetchAllMemberProfiles();
-    setAllMembers(members);
-    setMembersError(error);
-    setMembersLoading(false);
-  }, [isAdmin]);
-
-  // Fetch member profiles for Admin when viewing a vehicle detail, editing, or opening Add Vehicle modal
-  useEffect(() => {
-    if (!isAdmin) return;
-    if (selectedVehicleId || editingVehicle || showModal) {
-      refreshMembers();
-    }
-  }, [isAdmin, selectedVehicleId, editingVehicle, showModal, refreshMembers]);
 
   const itemsByOrder = useMemo(() => {
     const m = new Map<string, MaintenanceItem[]>();
@@ -229,7 +195,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
     setFTypePreset(VEHICLE_TYPE_PRESETS[0]);
     setFCustomType('');
     setFBrand('');
-    setFDriverId('');
+    setFDriverName('');
     setFDept('');
     setFCustomDept('');
     setFDeptError('');
@@ -252,7 +218,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       setFCustomType(v.type);
     }
     setFBrand(v.brand_model);
-    setFDriverId(v.driver_id || '');
+    setFDriverName(v.driver_name === 'Chưa phân công' ? '' : v.driver_name || '');
     setFDept(v.department || '');
     setFCustomDept('');
     setFDeptError('');
@@ -306,20 +272,14 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       return;
     }
 
-    const selectedMember = fDriverId
-      ? allMembers.find((m) => m.id === fDriverId) ?? null
-      : null;
-    const resolvedDriverId = selectedMember ? selectedMember.id : null;
-    const resolvedDriverName = selectedMember
-      ? selectedMember.full_name?.trim() || selectedMember.username
-      : 'Chưa phân công';
+    const resolvedDriverName = fDriverName.trim() || 'Chưa phân công';
 
     if (editingVehicle) {
       const res = onUpdateVehicle(editingVehicle.id, {
         plate: fPlate,
         type: resolvedType,
         brand_model: fBrand.trim() || 'Chưa cập nhật',
-        driver_id: resolvedDriverId,
+        driver_id: null,
         driver_name: resolvedDriverName,
         department: deptRes.value,
         status: fStatus,
@@ -337,7 +297,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       plate: fPlate,
       type: resolvedType,
       brand_model: fBrand.trim() || 'Chưa cập nhật',
-      driver_id: resolvedDriverId,
+      driver_id: null,
       driver_name: resolvedDriverName,
       department: deptRes.value,
       status: fStatus,
@@ -423,9 +383,7 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   }, [activeVehicle, allOrders, itemsByOrder]);
 
   if (activeVehicle && profileData) {
-    const canCreateOrderForActiveVehicle =
-      !isAdmin &&
-      isVehicleAssignedToUser(activeVehicle, currentUserId, assignedVehiclePlate);
+    const canCreateOrderForActiveVehicle = isAdmin;
 
     const kmColor =
       profileData.kmState.status === 'overdue'
@@ -563,17 +521,68 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </div>
         </div>
 
-        {/* Admin-only Group B: Member accounts linked to this vehicle */}
-        {isAdmin && (
-          <VehicleMembersCard
-            vehicle={activeVehicle}
-            members={filterMembersByPlate(allMembers, activeVehicle.plate)}
-            loading={membersLoading}
-            loadError={membersError}
-            onTransferClick={(m) => setTransferMemberTarget(m)}
-            onResetPwdClick={(m) => setResetPwdMemberTarget(m)}
-            onDeleteClick={(m) => setDeleteMemberTarget(m)}
-          />
+        {/* Monthly Fuel History for this vehicle */}
+        {activeVehicle.fuel_records && Object.keys(activeVehicle.fuel_records).length > 0 && (
+          <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="flex items-center gap-2">
+              <Fuel className="w-4.5 h-4.5 text-amber-600 shrink-0" />
+              <h3 className="fluid-section-title font-bold text-slate-900">
+                Lịch sử định mức nhiên liệu — {activeVehicle.plate}
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[600px] text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-white/60 text-[11px] font-semibold text-slate-600">
+                    <th className="py-2 px-3">Tháng</th>
+                    <th className="py-2 px-3 text-right">Km đầu (B)</th>
+                    <th className="py-2 px-3 text-right">Km cuối (C)</th>
+                    <th className="py-2 px-3 text-right">Quãng đường</th>
+                    <th className="py-2 px-3 text-right">Nhiên liệu (A)</th>
+                    <th className="py-2 px-3 text-right">Định mức</th>
+                    <th className="py-2 px-3 text-right">Chi phí nhiên liệu</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                  {Object.values(activeVehicle.fuel_records)
+                    .sort((a, b) => b.month.localeCompare(a.month))
+                    .map((rec) => {
+                      const dist = rec.end_km > rec.start_km ? rec.end_km - rec.start_km : 0;
+                      const norm = computeFuelNormPer100Km(
+                        rec.fuel_liters,
+                        rec.start_km,
+                        rec.end_km
+                      );
+                      return (
+                        <tr key={rec.month} className="hover:bg-white/50">
+                          <td className="py-2 px-3 font-semibold text-slate-900">
+                            {formatMonthLabel(rec.month)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono">
+                            {rec.start_km.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono">
+                            {rec.end_km.toLocaleString('vi-VN')}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-semibold">
+                            {dist.toLocaleString('vi-VN')} km
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono">
+                            {rec.fuel_liters.toLocaleString('vi-VN')} lít
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-extrabold text-amber-700">
+                            {norm !== null ? `${formatFuelNorm(norm)} L/100km` : '—'}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                            {formatVND(rec.fuel_cost)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          </div>
         )}
 
         {/* Monthly spend chart for this vehicle */}
@@ -621,7 +630,6 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
         />
 
         {showModal && renderVehicleModal()}
-        {renderAdminMemberModals()}
       </div>
     );
   }
@@ -781,34 +789,13 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Tài xế phụ trách
                 </label>
-                <select
-                  value={fDriverId}
-                  onChange={(e) => setFDriverId(e.target.value)}
+                <input
+                  type="text"
+                  value={fDriverName}
+                  onChange={(e) => setFDriverName(e.target.value)}
+                  placeholder="Nhập họ tên tài xế phụ trách..."
                   className="glass-input w-full h-10 px-3 rounded-xl text-xs font-medium text-slate-900"
-                >
-                  <option value="">
-                    {membersLoading
-                      ? 'Đang tải danh sách tài xế...'
-                      : '-- Chọn tài xế phụ trách --'}
-                  </option>
-                  {allMembers.map((m) => {
-                    const displayFullName = m.full_name?.trim() || m.username;
-                    const assignedNote =
-                      m.vehicle_plate && m.vehicle_plate !== editingVehicle?.plate
-                        ? ` · đang gắn ${m.vehicle_plate}`
-                        : '';
-                    return (
-                      <option key={m.id} value={m.id}>
-                        {displayFullName} ({m.username}){assignedNote}
-                      </option>
-                    );
-                  })}
-                </select>
-                {!membersLoading && allMembers.length === 0 && (
-                  <p className="text-[11px] text-amber-700 mt-1">
-                    Chưa có tài khoản tài xế. Thêm tài khoản trong mục Cài đặt & Nhật ký để chọn tại đây.
-                  </p>
-                )}
+                />
               </div>
 
               <DepartmentSelectField
@@ -881,20 +868,6 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 )}
               </div>
             </div>
-
-            {/* Admin-only linked member accounts inside Edit Vehicle modal */}
-            {isAdmin && editingVehicle && (
-              <VehicleMembersCard
-                vehicle={editingVehicle}
-                members={filterMembersByPlate(allMembers, editingVehicle.plate)}
-                loading={membersLoading}
-                loadError={membersError}
-                compact
-                onTransferClick={(m) => setTransferMemberTarget(m)}
-                onResetPwdClick={(m) => setResetPwdMemberTarget(m)}
-                onDeleteClick={(m) => setDeleteMemberTarget(m)}
-              />
-            )}
           </div>
 
           <div className="px-4 sm:px-6 py-3 sm:py-4 border-t border-white/75 bg-white/85 backdrop-blur-xl flex flex-wrap items-center justify-between gap-2 safe-bottom">
@@ -1356,59 +1329,6 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
       </div>
 
       {showModal && renderVehicleModal()}
-      {renderAdminMemberModals()}
     </div>
   );
-
-  function renderAdminMemberModals() {
-    if (!isAdmin) return null;
-    return (
-      <>
-
-        {transferMemberTarget && (
-          <TransferMemberModal
-            member={transferMemberTarget}
-            vehicles={vehicles}
-            allMembers={allMembers}
-            onClose={() => setTransferMemberTarget(null)}
-            onSuccess={(memberId, targetPlate, targetVehicleId, nextDriverName) => {
-              if (targetVehicleId && nextDriverName) {
-                onUpdateVehicle(
-                  targetVehicleId,
-                  { driver_id: transferMemberTarget.id, driver_name: nextDriverName },
-                  { silent: true }
-                );
-              }
-              setTransferMemberTarget(null);
-              refreshMembers();
-              onNotify?.(`Đã chuyển tài khoản ${memberId} sang xe ${targetPlate}`);
-            }}
-          />
-        )}
-
-        {resetPwdMemberTarget && (
-          <ResetPasswordModal
-            member={resetPwdMemberTarget}
-            onClose={() => setResetPwdMemberTarget(null)}
-            onSuccess={(memberId) => {
-              setResetPwdMemberTarget(null);
-              onNotify?.(`Đã đặt lại mật khẩu cho tài khoản ${memberId}`);
-            }}
-          />
-        )}
-
-        {deleteMemberTarget && (
-          <DeleteMemberModal
-            member={deleteMemberTarget}
-            onClose={() => setDeleteMemberTarget(null)}
-            onSuccess={(memberId) => {
-              setDeleteMemberTarget(null);
-              refreshMembers();
-              onNotify?.(`Đã xóa vĩnh viễn tài khoản ${memberId}`);
-            }}
-          />
-        )}
-      </>
-    );
-  }
 };

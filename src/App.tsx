@@ -50,10 +50,11 @@ import {
   getMonthDateRange,
   getPreviousMonth,
 } from './utils/format';
-import { isVehicleAssignedToUser, normalizePlateKey } from './utils/plate';
+import { normalizePlateKey } from './utils/plate';
 import { GlobalFilterBar } from './components/GlobalFilterBar';
 import { KpiSummaryRow } from './components/KpiSummaryRow';
 import { ComparisonOverview } from './components/ComparisonOverview';
+import { FuelConsumptionSection } from './components/FuelConsumptionSection';
 import { PriorityAlertsPanel } from './components/PriorityAlertsPanel';
 import { DashboardCharts } from './components/DashboardCharts';
 import { OrdersTable } from './components/OrdersTable';
@@ -106,6 +107,7 @@ const COMPANY_LOGO_SRC =
 const DASHBOARD_BLOCK_LABELS: Record<DashboardBlockId, string> = {
   kpi_summary: '4 thẻ chỉ số KPI tổng quan',
   monthly_status: 'THÔNG TIN DỮ LIỆU TRONG THÁNG',
+  fuel_overview: 'Định mức nhiên liệu & km vận hành',
   alerts: 'Góc Cảnh Báo Khẩn',
   charts: 'Biểu đồ phân tích chi tiết',
   orders_table: 'Bảng chi tiết phiếu bảo dưỡng',
@@ -572,27 +574,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   };
 
   const openNewOrder = (vehId?: string | null) => {
-    if (isAdmin) {
-      showToast('Admin không có quyền thêm/lập phiếu bảo dưỡng mới.');
+    if (demoMode) {
+      showToast('Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu trước khi lập phiếu mới.');
       return;
     }
-    const assignedVehicles = store.vehicles.filter((v) =>
-      isVehicleAssignedToUser(v, user?.id ?? null, profile?.vehicle_plate ?? null)
-    );
-    if (assignedVehicles.length === 0) {
-      showToast('Tài khoản của bạn chưa được gắn phụ trách biển số xe nào.');
-      return;
-    }
-    if (vehId) {
-      const matched = assignedVehicles.find((v) => v.id === vehId || v.plate === vehId);
-      if (!matched) {
-        showToast('Bạn chỉ được thêm/lập phiếu cho biển số xe đang phụ trách.');
-        return;
-      }
-      setPreselectedVehicleId(matched.id);
-    } else {
-      setPreselectedVehicleId(assignedVehicles[0].id);
-    }
+    setPreselectedVehicleId(vehId ?? null);
     setEditingOrder(null);
     setOrderModalOpen(true);
   };
@@ -1156,7 +1142,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 />
               )}
 
-              {!isAdmin && (
+              {!demoMode && (
                 <button
                   type="button"
                   onClick={() => openNewOrder()}
@@ -1366,7 +1352,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 />
               )}
 
-              {!isAdmin && (
+              {!demoMode && (
                 <button
                   type="button"
                   onClick={() => openNewOrder()}
@@ -1529,10 +1515,35 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             onOpenVehicle={openVehicleProfile}
                             onOpenVehicleDrawer={(v) => setDrawerVehicleId(v.id)}
                             onToggleCrossFilterPlate={handleToggleCrossFilterPlate}
-                            canCreateOrder={!isAdmin && !demoMode}
+                            canCreateOrder={!demoMode}
                             onOpenNewOrderForVehicle={
-                              !isAdmin && !demoMode ? (vid) => openNewOrder(vid) : undefined
+                              !demoMode ? (vid) => openNewOrder(vid) : undefined
                             }
+                          />
+                        );
+                      } else if (blockId === 'fuel_overview') {
+                        content = (
+                          <FuelConsumptionSection
+                            vehicles={activeDataset.vehicles}
+                            selectedMonth={filters.selectedMonth || currentYearMonth}
+                            filters={{
+                              plateKey: filters.plateKey,
+                              vehicleType: filters.vehicleType,
+                              department: filters.department,
+                            }}
+                            demoMode={demoMode}
+                            onChangeMonth={(nextMonth) => {
+                              const range = getMonthDateRange(nextMonth);
+                              updateFilters({
+                                periodPreset: 'month',
+                                selectedMonth: nextMonth,
+                                customStartDate: range.start,
+                                customEndDate: range.end,
+                              });
+                            }}
+                            onSaveFuelRecord={store.saveFuelMonthlyRecord}
+                            onOpenVehicle={openVehicleProfile}
+                            onNotify={showToast}
                           />
                         );
                       } else if (blockId === 'alerts') {
@@ -1542,7 +1553,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             onOpenVehicle={openVehicleProfile}
                             onApplyFilter={(patch) => updateFilters(patch)}
                             onOpenNewOrderForVehicle={
-                              !isAdmin && !demoMode ? (vid) => openNewOrder(vid) : undefined
+                              !demoMode ? (vid) => openNewOrder(vid) : undefined
                             }
                           />
                         );
@@ -1563,8 +1574,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             activeCategory={filters.category}
                             activePo={filters.poNumber}
                             activePlateKey={filters.plateKey}
-                            canCreateOrder={!isAdmin && !demoMode}
-                            onCreateOrder={!isAdmin && !demoMode ? () => openNewOrder() : undefined}
+                            canCreateOrder={!demoMode}
+                            onCreateOrder={!demoMode ? () => openNewOrder() : undefined}
                             onEnableDemoMode={
                               !demoMode
                                 ? () => {
@@ -1590,7 +1601,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                               showToast('Đã xóa phiếu bảo dưỡng và ghi nhận vào Nhật ký.');
                             }}
                             onFilterByPo={(po) => updateFilters({ poNumber: po })}
-                            onAddNew={!isAdmin && !demoMode ? () => openNewOrder() : undefined}
+                            onAddNew={!demoMode ? () => openNewOrder() : undefined}
                             crossFilterChips={crossFilterChips}
                             onClearAllCrossFilters={resetAllFilters}
                           />
@@ -1688,7 +1699,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                       showToast('Đã xóa phiếu bảo dưỡng.');
                     }}
                     onFilterByPo={(po) => updateFilters({ poNumber: po })}
-                    onAddNew={!isAdmin && !demoMode ? () => openNewOrder() : undefined}
+                    onAddNew={!demoMode ? () => openNewOrder() : undefined}
                     crossFilterChips={crossFilterChips}
                     onClearAllCrossFilters={resetAllFilters}
                   />
@@ -1851,16 +1862,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           drawerVehicle &&
             normalizePlateKey(filters.plateKey) === normalizePlateKey(drawerVehicle.plate)
         )}
-        canCreateOrderForVehicle={Boolean(
-          drawerVehicle &&
-            !isAdmin &&
-            !demoMode &&
-            isVehicleAssignedToUser(
-              drawerVehicle,
-              user?.id ?? null,
-              profile?.vehicle_plate ?? null
-            )
-        )}
+        canCreateOrderForVehicle={Boolean(drawerVehicle && !demoMode)}
         onClose={() => setDrawerVehicleId(null)}
         onToggleFilterByVehicle={handleToggleCrossFilterPlate}
         onOpenFullProfile={(vid, plate) => {
@@ -1874,9 +1876,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           setActivePage('vehicles');
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
-        onCreateOrderForVehicle={
-          !isAdmin && !demoMode ? (vid) => openNewOrder(vid) : undefined
-        }
+        onCreateOrderForVehicle={!demoMode ? (vid) => openNewOrder(vid) : undefined}
       />
 
       {/* Modals */}
@@ -1892,8 +1892,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         onQuickCreateVehicle={handleGuardedAddVehicle}
         onBulkAddPlates={handleGuardedBulkAddPlates}
         onSaveOrder={(orderPayload, itemPayloads) => {
-          if (!isAdmin && orderPayload.id) return;
-          if (isAdmin && !orderPayload.id) return;
+          if (!isAdmin) return;
           const savedId = store.saveOrder(orderPayload, itemPayloads);
           if (!savedId) return;
           showToast(

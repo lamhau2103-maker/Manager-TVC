@@ -1271,3 +1271,186 @@ export function buildMonthlyVehicleStatus(
     });
 }
 
+export interface VehicleFuelAnalyticsRow {
+  vehicle: Vehicle;
+  month: string;
+  prevMonth: string;
+  startKm: number; // B
+  endKm: number; // C
+  distanceKm: number; // C - B
+  fuelLiters: number; // A
+  fuelCost: number;
+  normPer100Km: number | null; // (A / (C - B)) * 100
+  prevStartKm: number;
+  prevEndKm: number;
+  prevDistanceKm: number;
+  prevFuelLiters: number;
+  prevFuelCost: number;
+  prevNormPer100Km: number | null;
+  normDelta: number | null; // current - prev (L/100km)
+  normPctChange: number | null;
+  costDelta: number;
+  costPctChange: number | null;
+  trend: 'up' | 'down' | 'flat' | 'none';
+}
+
+export interface FleetFuelSummary {
+  month: string;
+  prevMonth: string;
+  rows: VehicleFuelAnalyticsRow[];
+  totalFuelCost: number;
+  prevTotalFuelCost: number;
+  fuelCostPctChange: number | null;
+  totalFuelLiters: number;
+  totalDistanceKm: number;
+  avgFleetNorm: number | null;
+  prevAvgFleetNorm: number | null;
+  avgFleetNormDelta: number | null;
+  recordedVehicleCount: number;
+  totalVehicleCount: number;
+}
+
+/**
+ * Exact fuel consumption norm formula: A / (C - B) * 100 (L/100km).
+ * A: fuel liters (lít), B: start km, C: end km.
+ */
+export function computeFuelNormPer100Km(
+  fuelLitersA: number,
+  startKmB: number,
+  endKmC: number
+): number | null {
+  const a = Number(fuelLitersA);
+  const b = Number(startKmB);
+  const c = Number(endKmC);
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c)) return null;
+  const distance = c - b;
+  if (distance <= 0 || a <= 0) return null;
+  return (a / distance) * 100;
+}
+
+export function buildMonthlyFuelAnalytics(
+  vehicles: Vehicle[],
+  selectedMonth: string,
+  filters?: Pick<GlobalFilters, 'plateKey' | 'vehicleType' | 'department'>
+): FleetFuelSummary {
+  const month = selectedMonth || getCurrentYearMonth();
+  const prevMonth = getPreviousMonth(month, 1);
+  const filterPlateKey = filters ? normalizePlateKey(filters.plateKey) : '';
+
+  const scopedVehicles = vehicles.filter((v) => {
+    if (filterPlateKey && !v.plate_key.includes(filterPlateKey)) return false;
+    if (filters?.vehicleType && v.type !== filters.vehicleType) return false;
+    if (filters?.department && v.department !== filters.department) return false;
+    return true;
+  });
+
+  let totalFuelCost = 0;
+  let prevTotalFuelCost = 0;
+  let totalFuelLiters = 0;
+  let totalDistanceKm = 0;
+  let prevTotalFuelLiters = 0;
+  let prevTotalDistanceKm = 0;
+  let recordedVehicleCount = 0;
+
+  const rows: VehicleFuelAnalyticsRow[] = scopedVehicles.map((v) => {
+    const cur = v.fuel_records?.[month];
+    const prev = v.fuel_records?.[prevMonth];
+
+    const startKm = Math.max(0, Number(cur?.start_km) || 0);
+    const endKm = Math.max(0, Number(cur?.end_km) || 0);
+    const distanceKm = endKm > startKm ? endKm - startKm : 0;
+    const fuelLiters = Math.max(0, Number(cur?.fuel_liters) || 0);
+    const fuelCost = Math.max(0, Number(cur?.fuel_cost) || 0);
+    const normPer100Km = computeFuelNormPer100Km(fuelLiters, startKm, endKm);
+
+    const prevStartKm = Math.max(0, Number(prev?.start_km) || 0);
+    const prevEndKm = Math.max(0, Number(prev?.end_km) || 0);
+    const prevDistanceKm = prevEndKm > prevStartKm ? prevEndKm - prevStartKm : 0;
+    const prevFuelLiters = Math.max(0, Number(prev?.fuel_liters) || 0);
+    const prevFuelCost = Math.max(0, Number(prev?.fuel_cost) || 0);
+    const prevNormPer100Km = computeFuelNormPer100Km(prevFuelLiters, prevStartKm, prevEndKm);
+
+    if (cur && (distanceKm > 0 || fuelLiters > 0 || fuelCost > 0)) {
+      recordedVehicleCount += 1;
+    }
+
+    totalFuelCost += fuelCost;
+    prevTotalFuelCost += prevFuelCost;
+    if (distanceKm > 0 && fuelLiters > 0) {
+      totalDistanceKm += distanceKm;
+      totalFuelLiters += fuelLiters;
+    }
+    if (prevDistanceKm > 0 && prevFuelLiters > 0) {
+      prevTotalDistanceKm += prevDistanceKm;
+      prevTotalFuelLiters += prevFuelLiters;
+    }
+
+    let normDelta: number | null = null;
+    let normPctChange: number | null = null;
+    let trend: VehicleFuelAnalyticsRow['trend'] = 'none';
+
+    if (normPer100Km !== null && prevNormPer100Km !== null && prevNormPer100Km > 0) {
+      const curRounded = Math.round(normPer100Km * 10) / 10;
+      const prevRounded = Math.round(prevNormPer100Km * 10) / 10;
+      normDelta = curRounded - prevRounded;
+      normPctChange = ((normPer100Km - prevNormPer100Km) / prevNormPer100Km) * 100;
+      if (Math.abs(normDelta) < 0.05) trend = 'flat';
+      else if (normDelta > 0) trend = 'up';
+      else trend = 'down';
+    }
+
+    return {
+      vehicle: v,
+      month,
+      prevMonth,
+      startKm,
+      endKm,
+      distanceKm,
+      fuelLiters,
+      fuelCost,
+      normPer100Km,
+      prevStartKm,
+      prevEndKm,
+      prevDistanceKm,
+      prevFuelLiters,
+      prevFuelCost,
+      prevNormPer100Km,
+      normDelta,
+      normPctChange,
+      costDelta: fuelCost - prevFuelCost,
+      costPctChange: calcPctChange(fuelCost, prevFuelCost),
+      trend,
+    };
+  });
+
+  const avgFleetNorm =
+    totalDistanceKm > 0 && totalFuelLiters > 0
+      ? (totalFuelLiters / totalDistanceKm) * 100
+      : null;
+  const prevAvgFleetNorm =
+    prevTotalDistanceKm > 0 && prevTotalFuelLiters > 0
+      ? (prevTotalFuelLiters / prevTotalDistanceKm) * 100
+      : null;
+  const avgFleetNormDelta =
+    avgFleetNorm !== null && prevAvgFleetNorm !== null
+      ? Math.round(avgFleetNorm * 10) / 10 - Math.round(prevAvgFleetNorm * 10) / 10
+      : null;
+
+  return {
+    month,
+    prevMonth,
+    rows,
+    totalFuelCost,
+    prevTotalFuelCost,
+    fuelCostPctChange: calcPctChange(totalFuelCost, prevTotalFuelCost),
+    totalFuelLiters,
+    totalDistanceKm,
+    avgFleetNorm,
+    prevAvgFleetNorm,
+    avgFleetNormDelta,
+    recordedVehicleCount,
+    totalVehicleCount: scopedVehicles.length,
+  };
+}
+
+

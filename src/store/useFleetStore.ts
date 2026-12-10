@@ -4,6 +4,7 @@ import {
   AuditLogEntry,
   DEPARTMENTS,
   DashboardBlockId,
+  FuelMonthlyRecord,
   MaintenanceAction,
   MaintenanceCategory,
   MaintenanceItem,
@@ -13,10 +14,11 @@ import {
   VehicleStatus,
   VehicleType,
 } from '../types';
-import { addDaysISO, formatVND, REFERENCE_TODAY } from '../utils/format';
-import { formatVietnamesePlate, isVehicleAssignedToUser, normalizePlateKey } from '../utils/plate';
+import { addDaysISO, formatFuelNorm, formatMonthLabel, formatVND, REFERENCE_TODAY } from '../utils/format';
+import { formatVietnamesePlate, normalizePlateKey } from '../utils/plate';
 import { ParsedImportRow } from '../utils/excel';
 import { supabase } from '../lib/supabaseClient';
+import { computeFuelNormPer100Km } from '../utils/analytics';
 
 const LEGACY_LOCAL_DB_KEY = 'fleet_maintenance_v1_db';
 const RECENT_PLATES_KEY = 'fleet_maintenance_v1_recent_plates';
@@ -24,10 +26,12 @@ const BUDGET_STORAGE_KEY = 'fleet_maintenance_v1_monthly_budget';
 const ADMIN_VISIBILITY_KEY = 'fleet_maintenance_v1_admin_visibility';
 const DEFAULT_MONTHLY_BUDGET = 320_000_000;
 const META_MARKER = '\n[META:';
+const VEH_META_MARKER = '\n[VEH_META:';
 
 const DEFAULT_DASHBOARD_BLOCK_ORDER: DashboardBlockId[] = [
   'kpi_summary',
   'monthly_status',
+  'fuel_overview',
   'alerts',
   'charts',
   'orders_table',
@@ -70,6 +74,11 @@ interface TicketEncodedMeta {
   driver_name?: string;
   service_interval_km?: number;
   items?: Record<string, TicketItemMeta>;
+}
+
+interface VehicleEncodedMeta {
+  driver_name?: string;
+  fuel_records?: Record<string, FuelMonthlyRecord>;
 }
 
 interface VehicleRow {
@@ -183,6 +192,46 @@ function decodeTicketNote(rawNote: string | null | undefined): {
     const jsonPart = raw.slice(idx + META_MARKER.length, -1);
     try {
       const parsed = JSON.parse(jsonPart) as TicketEncodedMeta;
+      return {
+        note: raw.slice(0, idx).trim(),
+        meta: parsed && typeof parsed === 'object' ? parsed : {},
+      };
+    } catch {
+      return { note: raw, meta: {} };
+    }
+  }
+
+  return { note: raw, meta: {} };
+}
+
+function encodeVehicleNote(plainNote: string, meta: VehicleEncodedMeta): string {
+  const cleanNote = (plainNote || '').trim();
+  const payload = JSON.stringify(meta);
+  if (!cleanNote) return `[VEH_META:${payload}]`;
+  return `${cleanNote}${VEH_META_MARKER}${payload}]`;
+}
+
+function decodeVehicleNote(rawNote: string | null | undefined): {
+  note: string;
+  meta: VehicleEncodedMeta;
+} {
+  const raw = rawNote ?? '';
+  if (!raw) return { note: '', meta: {} };
+
+  if (raw.startsWith('[VEH_META:') && raw.endsWith(']')) {
+    try {
+      const parsed = JSON.parse(raw.slice(10, -1)) as VehicleEncodedMeta;
+      return { note: '', meta: parsed && typeof parsed === 'object' ? parsed : {} };
+    } catch {
+      return { note: raw, meta: {} };
+    }
+  }
+
+  const idx = raw.lastIndexOf(VEH_META_MARKER);
+  if (idx >= 0 && raw.endsWith(']')) {
+    const jsonPart = raw.slice(idx + VEH_META_MARKER.length, -1);
+    try {
+      const parsed = JSON.parse(jsonPart) as VehicleEncodedMeta;
       return {
         note: raw.slice(0, idx).trim(),
         meta: parsed && typeof parsed === 'object' ? parsed : {},
@@ -310,6 +359,7 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
   onSyncErrorRef.current = onSyncError;
   const pendingWritesRef = useRef(0);
   const isMountedRef = useRef(true);
+  const vehiclePlainNotesRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -486,9 +536,15 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
         else ordersByPlateKey.set(key, [o]);
       }
 
+      const nextPlainNotes = new Map<string, string>();
       const vehicles: Vehicle[] = rawVehicles.map((v) => {
         const formattedPlate = formatVietnamesePlate(v.plate) || v.plate;
         const plateKey = normalizePlateKey(formattedPlate);
+        const { note: plainVehNote, meta: vehMeta } = decodeVehicleNote(v.note);
+        if (plainVehNote) {
+          nextPlainNotes.set(v.plate, plainVehNote);
+        }
+
         const vOrders = (ordersByPlateKey.get(plateKey) || []).sort((a, b) =>
           b.service_date.localeCompare(a.service_date)
         );
@@ -505,9 +561,26 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
 
         const driverProfile = v.driver_id ? profilesMap.get(v.driver_id) : undefined;
         const driverName =
+          vehMeta.driver_name?.trim() ||
           driverProfile?.full_name?.trim() ||
           driverProfile?.username?.trim() ||
           'Chưa phân công';
+
+        const rawFuelMap = vehMeta.fuel_records && typeof vehMeta.fuel_records === 'object'
+          ? vehMeta.fuel_records
+          : {};
+        const fuelRecords: Record<string, FuelMonthlyRecord> = {};
+        for (const [ym, rec] of Object.entries(rawFuelMap)) {
+          if (!rec || typeof rec !== 'object') continue;
+          fuelRecords[ym] = {
+            month: rec.month || ym,
+            start_km: Math.max(0, Number(rec.start_km) || 0),
+            end_km: Math.max(0, Number(rec.end_km) || 0),
+            fuel_liters: Math.max(0, Number(rec.fuel_liters) || 0),
+            fuel_cost: Math.max(0, Number(rec.fuel_cost) || 0),
+            updated_at: rec.updated_at,
+          };
+        }
 
         return {
           id: v.plate,
@@ -530,8 +603,10 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
           next_service_date: latestPeriodic?.service_date
             ? addDaysISO(latestPeriodic.service_date, intervalDays)
             : '',
+          fuel_records: fuelRecords,
         };
       });
+      vehiclePlainNotesRef.current = nextPlainNotes;
 
       const auditLogs: AuditLogEntry[] = rawLogs.map((l) => {
         const profile = l.user_id ? profilesMap.get(l.user_id) : undefined;
@@ -802,6 +877,11 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
         lastUpdated: new Date().toISOString(),
       }));
 
+      const encodedNote = encodeVehicleNote('', {
+        driver_name: newVehicle.driver_name,
+        fuel_records: newVehicle.fuel_records ?? {},
+      });
+
       void (async () => {
         pendingWritesRef.current += 1;
         try {
@@ -821,6 +901,7 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
             status: newVehicle.status || 'Đang hoạt động',
             registration_expiry: newVehicle.registration_due_date || null,
             service_interval_km: newVehicle.service_interval_km || 10000,
+            note: encodedNote,
           });
 
           if (error) {
@@ -1010,6 +1091,13 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
           if (updates.service_interval_km !== undefined) {
             patch.service_interval_km = updates.service_interval_km;
           }
+          if (updates.driver_name !== undefined || updates.fuel_records !== undefined) {
+            const plainNote = vehiclePlainNotesRef.current.get(target.plate) || '';
+            patch.note = encodeVehicleNote(plainNote, {
+              driver_name: updated.driver_name,
+              fuel_records: updated.fuel_records ?? {},
+            });
+          }
 
           if (Object.keys(patch).length > 0) {
             const { error } = await supabase
@@ -1037,6 +1125,96 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
       return { ok: true };
     },
     [actorName, isAdmin, recordActivityLog, syncFromServer]
+  );
+
+  const saveFuelMonthlyRecord = useCallback(
+    async (
+      vehicleId: string,
+      record: Omit<FuelMonthlyRecord, 'updated_at'>
+    ): Promise<{ ok: boolean; error?: string }> => {
+      if (!isAdmin) {
+        return { ok: false, error: 'Chỉ Admin mới có quyền nhập dữ liệu nhiên liệu.' };
+      }
+      const target = dbRef.current.vehicles.find(
+        (v) => v.id === vehicleId || v.plate === vehicleId
+      );
+      if (!target) {
+        return { ok: false, error: 'Không tìm thấy xe trong hệ thống.' };
+      }
+
+      const startKm = Math.max(0, Number(record.start_km) || 0);
+      const endKm = Math.max(0, Number(record.end_km) || 0);
+      const fuelLiters = Math.max(0, Number(record.fuel_liters) || 0);
+      const fuelCost = Math.max(0, Math.round(Number(record.fuel_cost) || 0));
+
+      if (endKm > 0 && endKm <= startKm) {
+        return {
+          ok: false,
+          error: `Xe ${target.plate}: Km cuối tháng (C) phải lớn hơn Km đầu tháng (B).`,
+        };
+      }
+
+      const now = new Date().toISOString();
+      const cleanRecord: FuelMonthlyRecord = {
+        month: record.month,
+        start_km: startKm,
+        end_km: endKm,
+        fuel_liters: fuelLiters,
+        fuel_cost: fuelCost,
+        updated_at: now,
+      };
+
+      const nextFuelRecords: Record<string, FuelMonthlyRecord> = {
+        ...(target.fuel_records ?? {}),
+        [record.month]: cleanRecord,
+      };
+
+      setDb((prev) => ({
+        ...prev,
+        vehicles: prev.vehicles.map((v) =>
+          v.id === target.id ? { ...v, fuel_records: nextFuelRecords } : v
+        ),
+        lastUpdated: now,
+      }));
+
+      pendingWritesRef.current += 1;
+      try {
+        const plainNote = vehiclePlainNotesRef.current.get(target.plate) || '';
+        const encodedNote = encodeVehicleNote(plainNote, {
+          driver_name: target.driver_name,
+          fuel_records: nextFuelRecords,
+        });
+
+        const { error } = await supabase
+          .from('vehicles')
+          .update({ note: encodedNote })
+          .eq('plate', target.plate);
+
+        if (error) {
+          onSyncErrorRef.current?.(error.message || 'Không thể lưu định mức nhiên liệu lên Supabase.');
+          return { ok: false, error: error.message };
+        }
+
+        const norm = computeFuelNormPer100Km(fuelLiters, startKm, endKm);
+        const normText = norm !== null ? `${formatFuelNorm(norm)} L/100km` : 'Chưa đủ km';
+        const dist = endKm > startKm ? endKm - startKm : 0;
+
+        await recordActivityLog(
+          'UPDATE',
+          'vehicle',
+          `Cập nhật nhiên liệu xe ${target.plate} (${formatMonthLabel(record.month)})`,
+          `Km ${startKm.toLocaleString('vi-VN')} → ${endKm.toLocaleString('vi-VN')} (${dist.toLocaleString('vi-VN')} km) · ${fuelLiters} lít · ${formatVND(fuelCost)} · Định mức: ${normText}`
+        );
+        await syncFromServer({ force: true });
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Lỗi lưu dữ liệu nhiên liệu.';
+        return { ok: false, error: msg };
+      } finally {
+        pendingWritesRef.current = Math.max(0, pendingWritesRef.current - 1);
+      }
+    },
+    [isAdmin, recordActivityLog, syncFromServer]
   );
 
   const deleteVehicle = useCallback(
@@ -1097,12 +1275,8 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
       _actor = actorName
     ) => {
       const isEdit = Boolean(orderPayload.id);
-      if (isEdit && !isAdmin) {
-        onSyncErrorRef.current?.('Bạn không có quyền chỉnh sửa phiếu bảo dưỡng.');
-        return '';
-      }
-      if (!isEdit && isAdmin) {
-        onSyncErrorRef.current?.('Admin không có quyền thêm/lập phiếu bảo dưỡng mới.');
+      if (!isAdmin) {
+        onSyncErrorRef.current?.('Chỉ Quản trị viên mới có quyền lập hoặc chỉnh sửa phiếu bảo dưỡng.');
         return '';
       }
 
@@ -1111,15 +1285,11 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
       const vehicle = dbRef.current.vehicles.find(
         (v) => v.id === orderPayload.vehicle_id || v.plate === orderPayload.vehicle_id
       );
-      if (!isEdit && !isAdmin) {
-        if (!vehicle || !isVehicleAssignedToUser(vehicle, userId, assignedVehiclePlate)) {
-          onSyncErrorRef.current?.(
-            'Bạn chỉ được phép thêm/lập phiếu cho biển số xe đang phụ trách.'
-          );
-          return '';
-        }
+      if (!vehicle) {
+        onSyncErrorRef.current?.('Không tìm thấy phương tiện cho phiếu bảo dưỡng này.');
+        return '';
       }
-      const targetPlate = vehicle?.plate || orderPayload.vehicle_id;
+      const targetPlate = vehicle.plate;
 
       const nextItems: MaintenanceItem[] = itemPayloads.map((it) => ({
         id: isUuid(it.id) ? it.id! : createUuid(),
@@ -1195,17 +1365,9 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
           } = await supabase.auth.getSession();
           const sessionUserId = session?.user?.id ?? null;
 
-          if (!isEdit && !isAdmin) {
-            if (
-              !sessionUserId ||
-              !vehicle ||
-              !isVehicleAssignedToUser(vehicle, sessionUserId, assignedVehiclePlate)
-            ) {
-              onSyncErrorRef.current?.(
-                'Bạn chỉ được phép thêm/lập phiếu cho biển số xe đang phụ trách.'
-              );
-              return;
-            }
+          if (!isAdmin) {
+            onSyncErrorRef.current?.('Chỉ Quản trị viên mới có quyền lập hoặc chỉnh sửa phiếu bảo dưỡng.');
+            return;
           }
 
           if (isEdit) {
@@ -1284,7 +1446,7 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
 
       return orderId;
     },
-    [actorName, assignedVehiclePlate, isAdmin, recordActivityLog, syncFromServer, userId]
+    [actorName, isAdmin, recordActivityLog, syncFromServer]
   );
 
   const appendItemsToExistingOrder = useCallback(
@@ -1686,6 +1848,7 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
     bulkAddPlates,
     updateVehicle,
     deleteVehicle,
+    saveFuelMonthlyRecord,
     saveOrder,
     appendItemsToExistingOrder,
     deleteOrder,

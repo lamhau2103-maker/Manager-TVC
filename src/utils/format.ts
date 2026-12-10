@@ -44,6 +44,11 @@ export function formatNumber(n: number, decimals = 0): string {
   });
 }
 
+export function formatFuelNorm(norm: number | null | undefined): string {
+  if (norm === null || norm === undefined || !Number.isFinite(norm) || norm < 0) return '—';
+  return (Math.round(norm * 10) / 10).toFixed(1);
+}
+
 export function formatDateVN(isoDate: string): string {
   if (!isoDate) return '—';
   const clean = isoDate.slice(0, 10);

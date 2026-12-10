@@ -80,6 +80,7 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
   const blockOrder: DashboardBlockId[] = [
     'kpi_summary',
     'monthly_status',
+    'fuel_overview',
     'alerts',
     'charts',
     'orders_table',

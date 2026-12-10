@@ -1,0 +1,1022 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  BarChart3,
+  Check,
+  Fuel,
+  Gauge,
+  Loader2,
+  Minus,
+  PencilLine,
+  Save,
+  TrendingDown,
+  TrendingUp,
+} from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { FuelMonthlyRecord, GlobalFilters, Vehicle } from '../types';
+import {
+  buildMonthlyFuelAnalytics,
+  computeFuelNormPer100Km,
+  VehicleFuelAnalyticsRow,
+} from '../utils/analytics';
+import {
+  formatCompactVND,
+  formatFuelNorm,
+  formatMonthLabel,
+  formatShortMonth,
+  formatVND,
+} from '../utils/format';
+
+interface FuelDraftRow {
+  startKm: string;
+  endKm: string;
+  fuelLiters: string;
+  fuelCost: string;
+  dirty: boolean;
+}
+
+interface FuelConsumptionSectionProps {
+  vehicles: Vehicle[];
+  selectedMonth: string;
+  filters: Pick<GlobalFilters, 'plateKey' | 'vehicleType' | 'department'>;
+  demoMode?: boolean;
+  onChangeMonth?: (month: string) => void;
+  onSaveFuelRecord: (
+    vehicleId: string,
+    record: Omit<FuelMonthlyRecord, 'updated_at'>
+  ) => Promise<{ ok: boolean; error?: string }>;
+  onOpenVehicle?: (vehicleId: string, plate?: string) => void;
+  onNotify?: (msg: string) => void;
+}
+
+function buildInitialDrafts(
+  vehicles: Vehicle[],
+  selectedMonth: string
+): Record<string, FuelDraftRow> {
+  const map: Record<string, FuelDraftRow> = {};
+  for (const v of vehicles) {
+    const rec = v.fuel_records?.[selectedMonth];
+    map[v.id] = {
+      startKm: rec && rec.start_km > 0 ? String(rec.start_km) : '',
+      endKm: rec && rec.end_km > 0 ? String(rec.end_km) : '',
+      fuelLiters: rec && rec.fuel_liters > 0 ? String(rec.fuel_liters) : '',
+      fuelCost: rec && rec.fuel_cost > 0 ? String(rec.fuel_cost) : '',
+      dirty: false,
+    };
+  }
+  return map;
+}
+
+export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
+  vehicles,
+  selectedMonth,
+  filters,
+  demoMode = false,
+  onChangeMonth,
+  onSaveFuelRecord,
+  onOpenVehicle,
+  onNotify,
+}) => {
+  const [chartMetric, setChartMetric] = useState<'norm' | 'cost'>('norm');
+  const [showInputTable, setShowInputTable] = useState(true);
+  const [drafts, setDrafts] = useState<Record<string, FuelDraftRow>>(() =>
+    buildInitialDrafts(vehicles, selectedMonth)
+  );
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [savingAll, setSavingAll] = useState(false);
+  const [rowError, setRowError] = useState<Record<string, string>>({});
+
+  // Sync drafts cleanly when selectedMonth or persisted vehicle fuel records change (preserving dirty rows)
+  useEffect(() => {
+    setDrafts((prev) => {
+      const next: Record<string, FuelDraftRow> = {};
+      for (const v of vehicles) {
+        const existing = prev[v.id];
+        if (existing?.dirty) {
+          next[v.id] = existing;
+        } else {
+          const rec = v.fuel_records?.[selectedMonth];
+          next[v.id] = {
+            startKm: rec && rec.start_km > 0 ? String(rec.start_km) : '',
+            endKm: rec && rec.end_km > 0 ? String(rec.end_km) : '',
+            fuelLiters: rec && rec.fuel_liters > 0 ? String(rec.fuel_liters) : '',
+            fuelCost: rec && rec.fuel_cost > 0 ? String(rec.fuel_cost) : '',
+            dirty: false,
+          };
+        }
+      }
+      return next;
+    });
+    setRowError({});
+  }, [vehicles, selectedMonth]);
+
+  // Reset dirty flags when month switches explicitly
+  useEffect(() => {
+    setDrafts(buildInitialDrafts(vehicles, selectedMonth));
+    setRowError({});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedMonth]);
+
+  const summary = useMemo(
+    () => buildMonthlyFuelAnalytics(vehicles, selectedMonth, filters),
+    [vehicles, selectedMonth, filters]
+  );
+
+  const monthLabel = formatMonthLabel(summary.month);
+  const prevMonthLabel = formatMonthLabel(summary.prevMonth);
+  const shortCur = formatShortMonth(summary.month);
+  const shortPrev = formatShortMonth(summary.prevMonth);
+
+  const chartData = useMemo(
+    () =>
+      summary.rows
+        .filter(
+          (r) =>
+            r.normPer100Km !== null ||
+            r.prevNormPer100Km !== null ||
+            r.fuelCost > 0 ||
+            r.prevFuelCost > 0
+        )
+        .map((r) => ({
+          plate: r.vehicle.plate,
+          vehicleId: r.vehicle.id,
+          driver: r.vehicle.driver_name,
+          currentNorm:
+            r.normPer100Km !== null ? Number(formatFuelNorm(r.normPer100Km)) : 0,
+          prevNorm:
+            r.prevNormPer100Km !== null ? Number(formatFuelNorm(r.prevNormPer100Km)) : 0,
+          hasCurrentNorm: r.normPer100Km !== null,
+          hasPrevNorm: r.prevNormPer100Km !== null,
+          currentCost: r.fuelCost,
+          prevCost: r.prevFuelCost,
+          distanceKm: r.distanceKm,
+          fuelLiters: r.fuelLiters,
+          normDelta: r.normDelta,
+          trend: r.trend,
+        })),
+    [summary.rows]
+  );
+
+  const dirtyVehicleIds = useMemo(
+    () => Object.entries(drafts).filter(([, d]) => d.dirty).map(([id]) => id),
+    [drafts]
+  );
+
+  const updateDraft = (vehicleId: string, patch: Partial<FuelDraftRow>) => {
+    setDrafts((prev) => {
+      const curr = prev[vehicleId] ?? {
+        startKm: '',
+        endKm: '',
+        fuelLiters: '',
+        fuelCost: '',
+        dirty: false,
+      };
+      return {
+        ...prev,
+        [vehicleId]: {
+          ...curr,
+          ...patch,
+          dirty: true,
+        },
+      };
+    });
+    setRowError((prev) => {
+      if (!prev[vehicleId]) return prev;
+      const copy = { ...prev };
+      delete copy[vehicleId];
+      return copy;
+    });
+  };
+
+  const handleSaveRow = async (row: VehicleFuelAnalyticsRow) => {
+    if (demoMode) {
+      onNotify?.('Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu để lưu vào Supabase.');
+      return;
+    }
+    const d = drafts[row.vehicle.id];
+    if (!d) return;
+
+    const startKm = Math.max(0, Number(d.startKm) || 0);
+    const endKm = Math.max(0, Number(d.endKm) || 0);
+    const fuelLiters = Math.max(0, Number(d.fuelLiters) || 0);
+    const fuelCost = Math.max(0, Math.round(Number(String(d.fuelCost).replace(/[^0-9]/g, '')) || 0));
+
+    if ((endKm > 0 || fuelLiters > 0) && endKm <= startKm) {
+      setRowError((prev) => ({
+        ...prev,
+        [row.vehicle.id]: 'Km cuối (C) phải lớn hơn Km đầu (B).',
+      }));
+      return;
+    }
+
+    setSavingId(row.vehicle.id);
+    const res = await onSaveFuelRecord(row.vehicle.id, {
+      month: summary.month,
+      start_km: startKm,
+      end_km: endKm,
+      fuel_liters: fuelLiters,
+      fuel_cost: fuelCost,
+    });
+    setSavingId(null);
+
+    if (!res.ok) {
+      setRowError((prev) => ({
+        ...prev,
+        [row.vehicle.id]: res.error || 'Không thể lưu dữ liệu nhiên liệu.',
+      }));
+      return;
+    }
+
+    setDrafts((prev) => ({
+      ...prev,
+      [row.vehicle.id]: {
+        ...(prev[row.vehicle.id] ?? d),
+        dirty: false,
+      },
+    }));
+    const normVal = computeFuelNormPer100Km(fuelLiters, startKm, endKm);
+    onNotify?.(
+      `Đã lưu nhiên liệu xe ${row.vehicle.plate} (${monthLabel})${
+        normVal !== null ? ` · Định mức: ${formatFuelNorm(normVal)} L/100km` : ''
+      }.`
+    );
+  };
+
+  const handleSaveAllDirty = async () => {
+    if (demoMode || dirtyVehicleIds.length === 0 || savingAll) return;
+    setSavingAll(true);
+    let savedCount = 0;
+    for (const vid of dirtyVehicleIds) {
+      const targetRow = summary.rows.find((r) => r.vehicle.id === vid);
+      if (!targetRow) continue;
+      const d = drafts[vid];
+      const startKm = Math.max(0, Number(d.startKm) || 0);
+      const endKm = Math.max(0, Number(d.endKm) || 0);
+      const fuelLiters = Math.max(0, Number(d.fuelLiters) || 0);
+      const fuelCost = Math.max(0, Math.round(Number(String(d.fuelCost).replace(/[^0-9]/g, '')) || 0));
+
+      if ((endKm > 0 || fuelLiters > 0) && endKm <= startKm) {
+        setRowError((prev) => ({
+          ...prev,
+          [vid]: 'Km cuối (C) phải lớn hơn Km đầu (B).',
+        }));
+        continue;
+      }
+      const res = await onSaveFuelRecord(vid, {
+        month: summary.month,
+        start_km: startKm,
+        end_km: endKm,
+        fuel_liters: fuelLiters,
+        fuel_cost: fuelCost,
+      });
+      if (res.ok) {
+        savedCount += 1;
+        setDrafts((prev) => ({
+          ...prev,
+          [vid]: { ...prev[vid], dirty: false },
+        }));
+      }
+    }
+    setSavingAll(false);
+    if (savedCount > 0) {
+      onNotify?.(`Đã lưu dữ liệu nhiên liệu cho ${savedCount} xe (${monthLabel}).`);
+    }
+  };
+
+  const renderTrendBadge = (row: VehicleFuelAnalyticsRow) => {
+    if (row.normPer100Km === null) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-500 whitespace-nowrap">
+          Chưa đủ số liệu
+        </span>
+      );
+    }
+    if (row.trend === 'none' || row.prevNormPer100Km === null || row.normDelta === null) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/85 border border-slate-200/80 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
+          Chưa có {shortPrev}
+        </span>
+      );
+    }
+    if (row.trend === 'up') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50/90 border border-rose-200/90 text-[11px] font-bold text-rose-700 tabular-nums whitespace-nowrap">
+          <TrendingUp className="w-3 h-3 shrink-0" />
+          Tăng +{formatFuelNorm(Math.abs(row.normDelta))} L/100km
+        </span>
+      );
+    }
+    if (row.trend === 'down') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/90 border border-emerald-200/90 text-[11px] font-bold text-emerald-700 tabular-nums whitespace-nowrap">
+          <TrendingDown className="w-3 h-3 shrink-0" />
+          Giảm -{formatFuelNorm(Math.abs(row.normDelta))} L/100km
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 tabular-nums whitespace-nowrap">
+        <Minus className="w-3 h-3 shrink-0" />
+        Không đổi (0.0)
+      </span>
+    );
+  };
+
+  return (
+    <section
+      aria-label="Định mức nhiên liệu và chi phí xăng dầu theo tháng"
+      className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4"
+    >
+      {/* Section Header */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="w-9 h-9 rounded-xl bg-linear-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/20 flex items-center justify-center shrink-0">
+              <Fuel className="w-4.5 h-4.5" />
+            </div>
+            <div className="min-w-0">
+              <h2 className="fluid-section-title font-extrabold text-slate-950 tracking-tight">
+                ĐỊNH MỨC NHIÊN LIỆU &amp; KM VẬN HÀNH — {monthLabel.toUpperCase()}
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Nhập km đầu (B), km cuối (C), số lít đổ (A) &amp; tổng tiền nhiên liệu · So sánh định mức{' '}
+                <strong className="font-mono text-slate-800">(A / (C - B)) × 100</strong> với {prevMonthLabel}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onChangeMonth && (
+            <label className="inline-flex items-center gap-1.5 glass-input h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-800">
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tháng:</span>
+              <input
+                type="month"
+                value={summary.month}
+                onChange={(e) => {
+                  if (e.target.value) onChangeMonth(e.target.value);
+                }}
+                aria-label="Chọn tháng theo dõi nhiên liệu"
+                className="bg-transparent font-mono font-bold text-xs text-slate-900 focus:outline-none"
+              />
+            </label>
+          )}
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl glass-segment">
+            <button
+              type="button"
+              onClick={() => setChartMetric('norm')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+                chartMetric === 'norm' ? 'tab-3d-active' : 'tab-3d'
+              }`}
+            >
+              Định mức L/100km
+            </button>
+            <button
+              type="button"
+              onClick={() => setChartMetric('cost')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+                chartMetric === 'cost' ? 'tab-3d-active' : 'tab-3d'
+              }`}
+            >
+              Chi phí nhiên liệu
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowInputTable((v) => !v)}
+            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl glass-tile text-xs font-bold text-blue-800 whitespace-nowrap touch-press"
+          >
+            <PencilLine className="w-3.5 h-3.5 shrink-0" />
+            {showInputTable ? 'Thu gọn bảng nhập' : 'Nhập số km & nhiên liệu'}
+          </button>
+        </div>
+      </div>
+
+      {/* 4 Summary Fuel KPI Tiles */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="glass-tile rounded-xl p-3.5 space-y-1">
+          <div className="text-[11px] font-semibold text-slate-600">
+            Tổng chi phí nhiên liệu ({shortCur})
+          </div>
+          <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
+            {formatVND(summary.totalFuelCost)}
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px]">
+            {summary.fuelCostPctChange !== null && summary.prevTotalFuelCost > 0 ? (
+              <span
+                className={`inline-flex items-center gap-1 font-bold tabular-nums ${
+                  summary.fuelCostPctChange > 0
+                    ? 'text-rose-700'
+                    : summary.fuelCostPctChange < 0
+                    ? 'text-emerald-700'
+                    : 'text-slate-600'
+                }`}
+              >
+                {summary.fuelCostPctChange > 0 ? (
+                  <TrendingUp className="w-3 h-3" />
+                ) : summary.fuelCostPctChange < 0 ? (
+                  <TrendingDown className="w-3 h-3" />
+                ) : (
+                  <Minus className="w-3 h-3" />
+                )}
+                {summary.fuelCostPctChange > 0 ? '+' : ''}
+                {summary.fuelCostPctChange.toFixed(1)}% so với {shortPrev}
+              </span>
+            ) : (
+              <span className="text-slate-500">So sánh với {prevMonthLabel}</span>
+            )}
+          </div>
+        </div>
+
+        <div className="glass-tile rounded-xl p-3.5 space-y-1">
+          <div className="text-[11px] font-semibold text-slate-600">
+            Định mức bình quân đội xe
+          </div>
+          <div className="flex items-baseline gap-1.5">
+            <span className="font-mono text-lg font-extrabold text-amber-700 tabular-nums">
+              {summary.avgFleetNorm !== null ? formatFuelNorm(summary.avgFleetNorm) : '—'}
+            </span>
+            <span className="text-xs font-bold text-slate-600">L/100km</span>
+          </div>
+          <div className="text-[11px]">
+            {summary.avgFleetNormDelta !== null ? (
+              <span
+                className={`inline-flex items-center gap-1 font-bold tabular-nums ${
+                  summary.avgFleetNormDelta > 0.05
+                    ? 'text-rose-700'
+                    : summary.avgFleetNormDelta < -0.05
+                    ? 'text-emerald-700'
+                    : 'text-slate-600'
+                }`}
+              >
+                {summary.avgFleetNormDelta > 0.05
+                  ? `Tăng +${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} so với ${shortPrev}`
+                  : summary.avgFleetNormDelta < -0.05
+                  ? `Giảm -${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} so với ${shortPrev}`
+                  : `Ổn định so với ${shortPrev}`}
+              </span>
+            ) : (
+              <span className="text-slate-500">
+                Công thức: (A / (C - B)) × 100
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="glass-tile rounded-xl p-3.5 space-y-1">
+          <div className="text-[11px] font-semibold text-slate-600">
+            Tổng quãng đường (C - B)
+          </div>
+          <div className="font-mono text-lg font-extrabold text-blue-700 tabular-nums">
+            {summary.totalDistanceKm.toLocaleString('vi-VN')} km
+          </div>
+          <div className="text-[11px] font-mono text-slate-600 tabular-nums">
+            Tổng xăng/dầu: <strong>{summary.totalFuelLiters.toLocaleString('vi-VN')}</strong> lít
+          </div>
+        </div>
+
+        <div className="glass-tile rounded-xl p-3.5 space-y-1">
+          <div className="text-[11px] font-semibold text-slate-600">
+            Tiến độ nhập nhiên liệu tháng
+          </div>
+          <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
+            {summary.recordedVehicleCount}/{summary.totalVehicleCount} xe
+          </div>
+          <div className="text-[11px] text-slate-600">
+            {summary.recordedVehicleCount === summary.totalVehicleCount && summary.totalVehicleCount > 0
+              ? 'Đã đủ số liệu toàn đội xe'
+              : 'Nhập km đầu - cuối để tự tính'}
+          </div>
+        </div>
+      </div>
+
+      {/* Comparison Bar Chart */}
+      <div className="glass-tile rounded-2xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="w-4 h-4 text-blue-600 shrink-0" />
+            <h3 className="text-xs sm:text-sm font-extrabold text-slate-950">
+              {chartMetric === 'norm'
+                ? `Biểu đồ so sánh định mức tiêu thụ từng xe (${shortCur} vs ${shortPrev})`
+                : `Biểu đồ so sánh chi phí nhiên liệu từng xe (${shortCur} vs ${shortPrev})`}
+            </h3>
+          </div>
+          <div className="text-[11px] font-mono text-slate-600 bg-white/75 px-2.5 py-1 rounded-lg border border-white/90">
+            VD: A=35L, B=3.000, C=3.500 → (35 / (3.500 - 3.000)) × 100 = <strong>7.0</strong> L/100km
+          </div>
+        </div>
+
+        {chartData.length === 0 ? (
+          <div className="py-8 px-4 text-center rounded-xl bg-white/45 border border-dashed border-slate-300/80 space-y-1.5">
+            <Gauge className="w-6 h-6 text-slate-400 mx-auto" />
+            <div className="text-xs font-bold text-slate-800">
+              Chưa có dữ liệu km &amp; nhiên liệu cho {monthLabel}
+            </div>
+            <div className="text-[11px] text-slate-600">
+              Nhập Km đầu (B), Km cuối (C), Lượng nhiên liệu (A) và Tổng chi phí ở bảng bên dưới để hiển thị biểu đồ so sánh.
+            </div>
+          </div>
+        ) : (
+          <div className="w-full h-64 min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis
+                  dataKey="plate"
+                  tick={{ fontSize: 11, fill: '#0f172a', fontWeight: 700 }}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#64748b' }}
+                  width={chartMetric === 'norm' ? 48 : 60}
+                  tickFormatter={(v) =>
+                    chartMetric === 'norm'
+                      ? `${formatFuelNorm(Number(v))}`
+                      : formatCompactVND(Number(v))
+                  }
+                />
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (!active || !payload || payload.length === 0) return null;
+                    const row = payload[0]?.payload as (typeof chartData)[number];
+                    if (!row) return null;
+                    return (
+                      <div className="glass-panel-strong rounded-xl p-3 shadow-xl border border-white/90 text-xs space-y-1.5 min-w-[220px]">
+                        <div className="font-mono font-extrabold text-slate-950">
+                          {row.plate}{' '}
+                          <span className="font-sans font-medium text-slate-600">
+                            · {row.driver}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+                          <span className="text-slate-600">Định mức {shortCur}:</span>
+                          <strong className="font-mono text-right text-blue-700">
+                            {row.hasCurrentNorm ? `${formatFuelNorm(row.currentNorm)} L/100km` : '—'}
+                          </strong>
+                          <span className="text-slate-600">Định mức {shortPrev}:</span>
+                          <strong className="font-mono text-right text-slate-700">
+                            {row.hasPrevNorm ? `${formatFuelNorm(row.prevNorm)} L/100km` : '—'}
+                          </strong>
+                          <span className="text-slate-600">Quãng đường:</span>
+                          <strong className="font-mono text-right text-slate-900">
+                            {row.distanceKm.toLocaleString('vi-VN')} km
+                          </strong>
+                          <span className="text-slate-600">Nhiên liệu (A):</span>
+                          <strong className="font-mono text-right text-slate-900">
+                            {row.fuelLiters.toLocaleString('vi-VN')} lít
+                          </strong>
+                          <span className="text-slate-600">Chi phí {shortCur}:</span>
+                          <strong className="font-mono text-right text-amber-700">
+                            {formatVND(row.currentCost)}
+                          </strong>
+                          <span className="text-slate-600">Chi phí {shortPrev}:</span>
+                          <strong className="font-mono text-right text-slate-600">
+                            {formatVND(row.prevCost)}
+                          </strong>
+                        </div>
+                        {row.normDelta !== null && (
+                          <div
+                            className={`pt-1 border-t border-slate-200/70 font-bold text-[11px] ${
+                              row.trend === 'up'
+                                ? 'text-rose-700'
+                                : row.trend === 'down'
+                                ? 'text-emerald-700'
+                                : 'text-slate-600'
+                            }`}
+                          >
+                            {row.trend === 'up'
+                              ? `Tăng +${formatFuelNorm(Math.abs(row.normDelta))} L/100km so với ${shortPrev}`
+                              : row.trend === 'down'
+                              ? `Giảm -${formatFuelNorm(Math.abs(row.normDelta))} L/100km so với ${shortPrev}`
+                              : `Không đổi so với ${shortPrev}`}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }}
+                />
+                <Legend
+                  wrapperStyle={{ fontSize: 11, fontWeight: 600 }}
+                  formatter={(value) => (
+                    <span className="text-slate-700">{value}</span>
+                  )}
+                />
+                <Bar
+                  name={chartMetric === 'norm' ? `Tháng trước (${shortPrev})` : `Chi phí ${shortPrev}`}
+                  dataKey={chartMetric === 'norm' ? 'prevNorm' : 'prevCost'}
+                  fill="#94A3B8"
+                  radius={[6, 6, 0, 0]}
+                  barSize={22}
+                />
+                <Bar
+                  name={chartMetric === 'norm' ? `Tháng chọn (${shortCur})` : `Chi phí ${shortCur}`}
+                  dataKey={chartMetric === 'norm' ? 'currentNorm' : 'currentCost'}
+                  fill={chartMetric === 'norm' ? '#D97706' : '#2563EB'}
+                  radius={[6, 6, 0, 0]}
+                  barSize={22}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </div>
+
+      {/* Data Entry & Per-Vehicle Comparison Table */}
+      {showInputTable && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-slate-900">
+              Nhập liệu km đầu - cuối, số lít &amp; chi phí nhiên liệu từng xe ({monthLabel})
+            </div>
+
+            <div className="flex items-center gap-2">
+              {demoMode && (
+                <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50/90 border border-indigo-200 px-2.5 py-1 rounded-lg">
+                  Chế độ dữ liệu mẫu — Tắt dữ liệu mẫu để lưu lên Supabase
+                </span>
+              )}
+              {!demoMode && dirtyVehicleIds.length > 0 && (
+                <button
+                  type="button"
+                  disabled={savingAll}
+                  onClick={handleSaveAllDirty}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl glass-button-primary text-white text-xs font-bold touch-press"
+                >
+                  {savingAll ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  Lưu tất cả ({dirtyVehicleIds.length} xe)
+                </button>
+              )}
+            </div>
+          </div>
+
+          {summary.rows.length === 0 ? (
+            <div className="glass-tile rounded-xl p-6 text-center text-xs text-slate-500">
+              Chưa có xe nào trong đội xe khớp bộ lọc hiện tại. Hãy thêm xe trong mục Đội xe &amp; Hồ sơ.
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards (< 768px) */}
+              <div className="md:hidden space-y-3">
+                {summary.rows.map((row) => {
+                  const d = drafts[row.vehicle.id] ?? {
+                    startKm: '',
+                    endKm: '',
+                    fuelLiters: '',
+                    fuelCost: '',
+                    dirty: false,
+                  };
+                  const b = Number(d.startKm) || 0;
+                  const c = Number(d.endKm) || 0;
+                  const a = Number(d.fuelLiters) || 0;
+                  const cost = Number(String(d.fuelCost).replace(/[^0-9]/g, '')) || 0;
+                  const dist = c > b ? c - b : 0;
+                  const liveNorm = computeFuelNormPer100Km(a, b, c);
+                  const err = rowError[row.vehicle.id];
+
+                  return (
+                    <div key={row.vehicle.id} className="glass-tile rounded-xl p-3.5 space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => onOpenVehicle?.(row.vehicle.id, row.vehicle.plate)}
+                          className="text-left"
+                        >
+                          <div className="font-mono text-sm font-extrabold text-slate-950">
+                            {row.vehicle.plate}
+                          </div>
+                          <div className="text-[11px] text-slate-600">
+                            {row.vehicle.driver_name} · {row.vehicle.type}
+                          </div>
+                        </button>
+                        {renderTrendBadge(row)}
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5 text-xs">
+                        <div>
+                          <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
+                            Km đầu tháng (B)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={demoMode}
+                            value={d.startKm}
+                            onChange={(e) => updateDraft(row.vehicle.id, { startKm: e.target.value })}
+                            placeholder="VD: 3000"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
+                            Km cuối tháng (C)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={demoMode}
+                            value={d.endKm}
+                            onChange={(e) => updateDraft(row.vehicle.id, { endKm: e.target.value })}
+                            placeholder="VD: 3500"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
+                            Lít đổ (A)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.1"
+                            disabled={demoMode}
+                            value={d.fuelLiters}
+                            onChange={(e) =>
+                              updateDraft(row.vehicle.id, { fuelLiters: e.target.value })
+                            }
+                            placeholder="VD: 35"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
+                            Tổng tiền nhiên liệu (đ)
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            step={1000}
+                            disabled={demoMode}
+                            value={d.fuelCost}
+                            onChange={(e) => updateDraft(row.vehicle.id, { fuelCost: e.target.value })}
+                            placeholder="VD: 850000"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                          />
+                        </div>
+                      </div>
+
+                      {err && (
+                        <div className="text-[11px] font-semibold text-red-700 flex items-center gap-1">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          {err}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/70">
+                        <div className="text-[11px] space-y-0.5 tabular-nums">
+                          <div>
+                            Quãng đường: <strong className="font-mono">{dist.toLocaleString('vi-VN')} km</strong>
+                            {' · '}Chi phí: <strong className="font-mono">{formatCompactVND(cost)}</strong>
+                          </div>
+                          <div>
+                            Định mức:{' '}
+                            <strong className="font-mono text-sm text-amber-700">
+                              {liveNorm !== null ? `${formatFuelNorm(liveNorm)} L/100km` : '—'}
+                            </strong>
+                            {row.prevNormPer100Km !== null && (
+                              <span className="text-slate-500 ml-1">
+                                ({shortPrev}: {formatFuelNorm(row.prevNormPer100Km)})
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={demoMode || savingId === row.vehicle.id || !d.dirty}
+                          onClick={() => handleSaveRow(row)}
+                          className={`inline-flex items-center gap-1 min-h-[38px] px-3 rounded-xl text-xs font-bold transition-all shrink-0 ${
+                            d.dirty && !demoMode
+                              ? 'glass-button-primary text-white'
+                              : 'bg-white/60 text-slate-400 border border-slate-200/70 cursor-not-allowed'
+                          }`}
+                        >
+                          {savingId === row.vehicle.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : d.dirty ? (
+                            <Save className="w-3.5 h-3.5" />
+                          ) : (
+                            <Check className="w-3.5 h-3.5" />
+                          )}
+                          {d.dirty ? 'Lưu' : 'Đã lưu'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop / Tablet Input & Comparison Table (>= 768px) */}
+              <div className="hidden md:block glass-tile rounded-2xl overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[980px] text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="border-b border-white/70 bg-white/55 text-[11px] font-semibold text-slate-600">
+                        <th className="py-2.5 px-3.5 whitespace-nowrap">Biển số &amp; Tài xế</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">Km đầu (B)</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">Km cuối (C)</th>
+                        <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Quãng đường</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">Xăng/dầu A (Lít)</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">Tổng tiền nhiên liệu (VNĐ)</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Định mức ({shortCur})</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Kỳ trước ({shortPrev})</th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">So với tháng trước</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Lưu</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200/60">
+                      {summary.rows.map((row) => {
+                        const d = drafts[row.vehicle.id] ?? {
+                          startKm: '',
+                          endKm: '',
+                          fuelLiters: '',
+                          fuelCost: '',
+                          dirty: false,
+                        };
+                        const b = Number(d.startKm) || 0;
+                        const c = Number(d.endKm) || 0;
+                        const a = Number(d.fuelLiters) || 0;
+                        const dist = c > b ? c - b : 0;
+                        const liveNorm = computeFuelNormPer100Km(a, b, c);
+                        const err = rowError[row.vehicle.id];
+
+                        // Live trend calculation using entered numbers if dirty
+                        const liveDelta =
+                          liveNorm !== null && row.prevNormPer100Km !== null
+                            ? Math.round(liveNorm * 10) / 10 - Math.round(row.prevNormPer100Km * 10) / 10
+                            : row.normDelta;
+                        const liveTrend: VehicleFuelAnalyticsRow['trend'] =
+                          liveNorm === null || row.prevNormPer100Km === null || liveDelta === null
+                            ? 'none'
+                            : Math.abs(liveDelta) < 0.05
+                            ? 'flat'
+                            : liveDelta > 0
+                            ? 'up'
+                            : 'down';
+
+                        return (
+                          <tr key={row.vehicle.id} className="hover:bg-white/55 transition-colors">
+                            <td className="py-2.5 px-3.5 align-middle">
+                              <button
+                                type="button"
+                                onClick={() => onOpenVehicle?.(row.vehicle.id, row.vehicle.plate)}
+                                className="text-left group"
+                              >
+                                <div className="font-mono font-extrabold text-slate-950 group-hover:text-blue-700 whitespace-nowrap">
+                                  {row.vehicle.plate}
+                                </div>
+                                <div className="text-[11px] text-slate-600 truncate max-w-[150px]">
+                                  {row.vehicle.driver_name}
+                                </div>
+                              </button>
+                            </td>
+
+                            <td className="py-2.5 px-2.5 align-middle">
+                              <input
+                                type="number"
+                                min={0}
+                                disabled={demoMode}
+                                value={d.startKm}
+                                onChange={(e) =>
+                                  updateDraft(row.vehicle.id, { startKm: e.target.value })
+                                }
+                                placeholder="3000"
+                                aria-label={`Km đầu tháng ${row.vehicle.plate}`}
+                                className="glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                              />
+                            </td>
+
+                            <td className="py-2.5 px-2.5 align-middle">
+                              <input
+                                type="number"
+                                min={0}
+                                disabled={demoMode}
+                                value={d.endKm}
+                                onChange={(e) =>
+                                  updateDraft(row.vehicle.id, { endKm: e.target.value })
+                                }
+                                placeholder="3500"
+                                aria-label={`Km cuối tháng ${row.vehicle.plate}`}
+                                className={`glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums ${
+                                  err ? 'border-red-400! ring-1 ring-red-400/40' : ''
+                                }`}
+                              />
+                              {err && (
+                                <div className="text-[10px] text-red-700 font-semibold mt-0.5 max-w-[120px]">
+                                  {err}
+                                </div>
+                              )}
+                            </td>
+
+                            <td className="py-2.5 px-2.5 text-right align-middle font-mono font-bold text-slate-800 tabular-nums whitespace-nowrap">
+                              {dist > 0 ? `${dist.toLocaleString('vi-VN')} km` : '—'}
+                            </td>
+
+                            <td className="py-2.5 px-2.5 align-middle">
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.1"
+                                disabled={demoMode}
+                                value={d.fuelLiters}
+                                onChange={(e) =>
+                                  updateDraft(row.vehicle.id, { fuelLiters: e.target.value })
+                                }
+                                placeholder="35"
+                                aria-label={`Số lít đổ ${row.vehicle.plate}`}
+                                className="glass-input w-20 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                              />
+                            </td>
+
+                            <td className="py-2.5 px-2.5 align-middle">
+                              <input
+                                type="number"
+                                min={0}
+                                step={1000}
+                                disabled={demoMode}
+                                value={d.fuelCost}
+                                onChange={(e) =>
+                                  updateDraft(row.vehicle.id, { fuelCost: e.target.value })
+                                }
+                                placeholder="850000"
+                                aria-label={`Chi phí nhiên liệu ${row.vehicle.plate}`}
+                                className="glass-input w-28 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                              />
+                            </td>
+
+                            <td className="py-2.5 px-3 text-right align-middle whitespace-nowrap">
+                              {liveNorm !== null ? (
+                                <span className="inline-flex items-baseline gap-1 font-mono font-extrabold text-sm text-amber-700 tabular-nums">
+                                  {formatFuelNorm(liveNorm)}
+                                  <span className="text-[10px] font-semibold text-slate-500">
+                                    L/100km
+                                  </span>
+                                </span>
+                              ) : (
+                                <span className="text-slate-400 font-mono">—</span>
+                              )}
+                            </td>
+
+                            <td className="py-2.5 px-3 text-right align-middle whitespace-nowrap font-mono text-slate-600 tabular-nums">
+                              {row.prevNormPer100Km !== null
+                                ? `${formatFuelNorm(row.prevNormPer100Km)} L`
+                                : '—'}
+                            </td>
+
+                            <td className="py-2.5 px-3 align-middle whitespace-nowrap">
+                              {renderTrendBadge({
+                                ...row,
+                                normPer100Km: liveNorm,
+                                normDelta: liveDelta,
+                                trend: liveTrend,
+                              })}
+                            </td>
+
+                            <td className="py-2.5 px-3 text-right align-middle whitespace-nowrap">
+                              <button
+                                type="button"
+                                disabled={demoMode || savingId === row.vehicle.id || !d.dirty}
+                                onClick={() => handleSaveRow(row)}
+                                className={`inline-flex items-center justify-center gap-1 min-h-[32px] px-2.5 rounded-lg text-[11px] font-bold transition-all ${
+                                  d.dirty && !demoMode
+                                    ? 'glass-button-primary text-white'
+                                    : 'bg-white/65 text-slate-400 border border-slate-200/75 cursor-not-allowed'
+                                }`}
+                              >
+                                {savingId === row.vehicle.id ? (
+                                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                ) : d.dirty ? (
+                                  <Save className="w-3.5 h-3.5" />
+                                ) : (
+                                  <Check className="w-3.5 h-3.5" />
+                                )}
+                                {d.dirty ? 'Lưu' : 'Đã lưu'}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </section>
+  );
+};

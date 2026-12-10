@@ -21,6 +21,15 @@ export type MaintenanceCategory =
 
 export type MaintenanceAction = 'SỬA CHỮA' | 'THAY THẾ';
 
+export interface FuelMonthlyRecord {
+  month: string; // YYYY-MM
+  start_km: number; // B: Số km đầu tháng / lần đổ 1
+  end_km: number; // C: Số km cuối tháng / lần đổ 2
+  fuel_liters: number; // A: Tổng lít nhiên liệu đổ
+  fuel_cost: number; // Tổng chi phí nhiên liệu tháng (VNĐ)
+  updated_at?: string;
+}
+
 export interface Vehicle {
   id: string;
   plate: string;
@@ -39,6 +48,7 @@ export interface Vehicle {
   service_interval_days: number;
   next_service_km: number;
   next_service_date: string; // YYYY-MM-DD
+  fuel_records?: Record<string, FuelMonthlyRecord>;
 }
 
 export interface MaintenanceOrder {
@@ -101,6 +111,7 @@ export type AppPage = 'dashboard' | 'orders' | 'vehicles' | 'po' | 'settings';
 export type DashboardBlockId =
   | 'kpi_summary'
   | 'monthly_status'
+  | 'fuel_overview'
   | 'alerts'
   | 'charts'
   | 'orders_table';

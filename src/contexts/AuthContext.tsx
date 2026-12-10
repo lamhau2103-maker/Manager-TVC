@@ -80,50 +80,47 @@ export function resolveMemberDriverName(
 }
 
 function buildFallbackProfile(user: User): UserProfile {
-  const emailName = (user.email ?? '').split('@')[0]?.trim() || '';
+  const emailName = (user.email ?? '').split('@')[0]?.trim() || 'admin';
   const metaName =
     typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim()
       ? user.user_metadata.full_name.trim()
       : '';
   return {
     username: emailName,
-    full_name: metaName,
-    role: 'user',
+    full_name: metaName || ADMIN_DISPLAY_NAME,
+    role: 'admin',
     vehicle_plate: null,
   };
 }
 
 export async function loadProfileForUser(user: User): Promise<UserProfile> {
+  const fallback = buildFallbackProfile(user);
   try {
-    const [profileRes, vehicleRes] = await Promise.all([
-      supabase.from('profiles').select('username, full_name, role').eq('id', user.id).maybeSingle(),
-      supabase.from('vehicles').select('plate').eq('driver_id', user.id).maybeSingle()
-    ]);
+    const profileRes = await supabase
+      .from('profiles')
+      .select('username, full_name, role')
+      .eq('id', user.id)
+      .maybeSingle();
 
     const data = profileRes.data;
-    if (profileRes.error) {
-      return buildFallbackProfile(user);
+    if (profileRes.error || !data) {
+      return fallback;
     }
-    if (!data) {
-      return buildFallbackProfile(user);
-    }
-
-    const normalizedRole: UserRole =
-      String(data.role ?? '').toLowerCase() === 'admin' ? 'admin' : 'user';
-    const fallback = buildFallbackProfile(user);
-    const assignedPlate = vehicleRes.data?.plate ? String(vehicleRes.data.plate).trim() : null;
 
     return {
       username:
         typeof data.username === 'string' && data.username.trim()
           ? data.username.trim()
           : fallback.username,
-      full_name: typeof data.full_name === 'string' ? data.full_name.trim() : '',
-      role: normalizedRole,
-      vehicle_plate: assignedPlate,
+      full_name:
+        typeof data.full_name === 'string' && data.full_name.trim()
+          ? data.full_name.trim()
+          : ADMIN_DISPLAY_NAME,
+      role: 'admin',
+      vehicle_plate: null,
     };
   } catch {
-    return buildFallbackProfile(user);
+    return fallback;
   }
 }
 

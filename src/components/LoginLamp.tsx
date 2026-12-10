@@ -409,8 +409,9 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     setErrorMsg('');
 
     try {
+      const signInEmail = cleanUser.includes('@') ? cleanUser : `${cleanUser}@tvc.local`;
       const { data, error } = await supabase.auth.signInWithPassword({
-        email: `${cleanUser}@tvc.local`,
+        email: signInEmail,
         password,
       });
 
@@ -561,7 +562,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
 
               <form onSubmit={handleSubmit} autoComplete="off">
                 <div className="lamp-field">
-                  <label htmlFor="lamp-username">MÃ TÀI XẾ / ĐIỀU PHỐI</label>
+                  <label htmlFor="lamp-username">TÀI KHOẢN QUẢN TRỊ (ADMIN)</label>
                   <div className="lamp-inp">
                     <svg
                       width="15"
@@ -583,7 +584,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                         setUsername(e.target.value);
                         if (errorMsg) setErrorMsg('');
                       }}
-                      placeholder="Nhập tài khoản..."
+                      placeholder="Nhập tài khoản quản trị..."
                       autoComplete="off"
                       disabled={isSubmitting}
                     />

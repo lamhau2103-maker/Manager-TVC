@@ -96,12 +96,58 @@ export function buildDemoDataset(
     }
   }
 
-  const demoVehicles = Array.from(byPlateKey.values()).map((v, idx) => ({
-    ...v,
-    current_km: v.current_km > 0 ? v.current_km : 72000 + idx * 18500,
-    service_interval_km: v.service_interval_km > 0 ? v.service_interval_km : 10000,
-    next_service_km: v.next_service_km > 0 ? v.next_service_km : 80000 + idx * 18500,
-  }));
+  const prevMonth = getPreviousMonth(anchorMonth, 1);
+  const demoFuelPresets: Array<{
+    cur: { start: number; end: number; liters: number; cost: number };
+    prev: { start: number; end: number; liters: number; cost: number };
+  }> = [
+    {
+      // 93LD-006.68: (247 / (142500 - 139900)) * 100 = 9.5 L/100km vs prev 10.2 L/100km (giảm)
+      cur: { start: 139900, end: 142500, liters: 247, cost: 5434000 },
+      prev: { start: 137500, end: 139900, liters: 244.8, cost: 5385600 },
+    },
+    {
+      // 93LD-004.23: (184 / (88200 - 85900)) * 100 = 8.0 L/100km vs prev 7.5 L/100km (tăng)
+      cur: { start: 85900, end: 88200, liters: 184, cost: 4048000 },
+      prev: { start: 83900, end: 85900, liters: 150, cost: 3300000 },
+    },
+    {
+      // 93LD-004.46: (140 / (69400 - 67400)) * 100 = 7.0 L/100km vs prev 7.4 L/100km (giảm)
+      cur: { start: 67400, end: 69400, liters: 140, cost: 3080000 },
+      prev: { start: 65400, end: 67400, liters: 148, cost: 3256000 },
+    },
+  ];
+
+  const demoVehicles = Array.from(byPlateKey.values()).map((v, idx) => {
+    const preset = demoFuelPresets[idx % demoFuelPresets.length];
+    const existingFuel = v.fuel_records ? { ...v.fuel_records } : {};
+    if (!existingFuel[anchorMonth]) {
+      existingFuel[anchorMonth] = {
+        month: anchorMonth,
+        start_km: preset.cur.start,
+        end_km: preset.cur.end,
+        fuel_liters: preset.cur.liters,
+        fuel_cost: preset.cur.cost,
+      };
+    }
+    if (!existingFuel[prevMonth]) {
+      existingFuel[prevMonth] = {
+        month: prevMonth,
+        start_km: preset.prev.start,
+        end_km: preset.prev.end,
+        fuel_liters: preset.prev.liters,
+        fuel_cost: preset.prev.cost,
+      };
+    }
+
+    return {
+      ...v,
+      current_km: v.current_km > 0 ? v.current_km : 72000 + idx * 18500,
+      service_interval_km: v.service_interval_km > 0 ? v.service_interval_km : 10000,
+      next_service_km: v.next_service_km > 0 ? v.next_service_km : 80000 + idx * 18500,
+      fuel_records: existingFuel,
+    };
+  });
 
   const primary =
     demoVehicles.find((v) => v.plate === '93LD-006.68') ?? demoVehicles[0];
