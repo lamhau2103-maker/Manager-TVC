@@ -58,6 +58,51 @@ interface FuelConsumptionSectionProps {
   onNotify?: (msg: string) => void;
 }
 
+function sanitizeIntegerInput(raw: string): string {
+  return raw.replace(/[^0-9]/g, '');
+}
+
+function sanitizeDecimalInput(raw: string): string {
+  const normalized = raw.replace(/,/g, '.').replace(/[^0-9.]/g, '');
+  const firstDot = normalized.indexOf('.');
+  if (firstDot === -1) return normalized;
+  const intPart = normalized.slice(0, firstDot);
+  const decPart = normalized.slice(firstDot + 1).replace(/\./g, '');
+  return `${intPart || '0'}.${decPart}`;
+}
+
+function handleNumericKeyDown(
+  e: React.KeyboardEvent<HTMLInputElement>,
+  allowDecimal: boolean
+) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const allowedControlKeys = [
+    'Backspace',
+    'Delete',
+    'Tab',
+    'Escape',
+    'Enter',
+    'ArrowLeft',
+    'ArrowRight',
+    'ArrowUp',
+    'ArrowDown',
+    'Home',
+    'End',
+  ];
+  if (allowedControlKeys.includes(e.key)) return;
+  if (/^[0-9]$/.test(e.key)) return;
+  if (allowDecimal && (e.key === '.' || e.key === ',')) {
+    const val = e.currentTarget.value;
+    const selStart = e.currentTarget.selectionStart ?? val.length;
+    const selEnd = e.currentTarget.selectionEnd ?? val.length;
+    const remaining = val.slice(0, selStart) + val.slice(selEnd);
+    if (!remaining.includes('.')) return;
+  }
+  if (e.key.length === 1) {
+    e.preventDefault();
+  }
+}
+
 function buildInitialDrafts(
   vehicles: Vehicle[],
   selectedMonth: string
@@ -711,13 +756,20 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             Km đầu tháng (B)
                           </label>
                           <input
-                            type="number"
-                            min={0}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            spellCheck={false}
                             disabled={demoMode}
                             value={d.startKm}
-                            onChange={(e) => updateDraft(row.vehicle.id, { startKm: e.target.value })}
+                            onKeyDown={(e) => handleNumericKeyDown(e, false)}
+                            onChange={(e) =>
+                              updateDraft(row.vehicle.id, {
+                                startKm: sanitizeIntegerInput(e.target.value),
+                              })
+                            }
                             placeholder="VD: 3000"
-                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
@@ -725,13 +777,20 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             Km cuối tháng (C)
                           </label>
                           <input
-                            type="number"
-                            min={0}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            spellCheck={false}
                             disabled={demoMode}
                             value={d.endKm}
-                            onChange={(e) => updateDraft(row.vehicle.id, { endKm: e.target.value })}
+                            onKeyDown={(e) => handleNumericKeyDown(e, false)}
+                            onChange={(e) =>
+                              updateDraft(row.vehicle.id, {
+                                endKm: sanitizeIntegerInput(e.target.value),
+                              })
+                            }
                             placeholder="VD: 3500"
-                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
@@ -739,16 +798,20 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             Lít đổ (A)
                           </label>
                           <input
-                            type="number"
-                            min={0}
-                            step="0.1"
+                            type="text"
+                            inputMode="decimal"
+                            autoComplete="off"
+                            spellCheck={false}
                             disabled={demoMode}
                             value={d.fuelLiters}
+                            onKeyDown={(e) => handleNumericKeyDown(e, true)}
                             onChange={(e) =>
-                              updateDraft(row.vehicle.id, { fuelLiters: e.target.value })
+                              updateDraft(row.vehicle.id, {
+                                fuelLiters: sanitizeDecimalInput(e.target.value),
+                              })
                             }
                             placeholder="VD: 35"
-                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
@@ -756,14 +819,20 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             Tổng tiền nhiên liệu (đ)
                           </label>
                           <input
-                            type="number"
-                            min={0}
-                            step={1000}
+                            type="text"
+                            inputMode="numeric"
+                            autoComplete="off"
+                            spellCheck={false}
                             disabled={demoMode}
                             value={d.fuelCost}
-                            onChange={(e) => updateDraft(row.vehicle.id, { fuelCost: e.target.value })}
+                            onKeyDown={(e) => handleNumericKeyDown(e, false)}
+                            onChange={(e) =>
+                              updateDraft(row.vehicle.id, {
+                                fuelCost: sanitizeIntegerInput(e.target.value),
+                              })
+                            }
                             placeholder="VD: 850000"
-                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold tabular-nums"
+                            className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                       </div>
@@ -886,31 +955,41 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
                             <td className="py-2.5 px-2.5 align-middle">
                               <input
-                                type="number"
-                                min={0}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                spellCheck={false}
                                 disabled={demoMode}
                                 value={d.startKm}
+                                onKeyDown={(e) => handleNumericKeyDown(e, false)}
                                 onChange={(e) =>
-                                  updateDraft(row.vehicle.id, { startKm: e.target.value })
+                                  updateDraft(row.vehicle.id, {
+                                    startKm: sanitizeIntegerInput(e.target.value),
+                                  })
                                 }
                                 placeholder="3000"
                                 aria-label={`Km đầu tháng ${row.vehicle.plate}`}
-                                className="glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                                className="glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
 
                             <td className="py-2.5 px-2.5 align-middle">
                               <input
-                                type="number"
-                                min={0}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                spellCheck={false}
                                 disabled={demoMode}
                                 value={d.endKm}
+                                onKeyDown={(e) => handleNumericKeyDown(e, false)}
                                 onChange={(e) =>
-                                  updateDraft(row.vehicle.id, { endKm: e.target.value })
+                                  updateDraft(row.vehicle.id, {
+                                    endKm: sanitizeIntegerInput(e.target.value),
+                                  })
                                 }
                                 placeholder="3500"
                                 aria-label={`Km cuối tháng ${row.vehicle.plate}`}
-                                className={`glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums ${
+                                className={`glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums ${
                                   err ? 'border-red-400! ring-1 ring-red-400/40' : ''
                                 }`}
                               />
@@ -927,33 +1006,41 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
                             <td className="py-2.5 px-2.5 align-middle">
                               <input
-                                type="number"
-                                min={0}
-                                step="0.1"
+                                type="text"
+                                inputMode="decimal"
+                                autoComplete="off"
+                                spellCheck={false}
                                 disabled={demoMode}
                                 value={d.fuelLiters}
+                                onKeyDown={(e) => handleNumericKeyDown(e, true)}
                                 onChange={(e) =>
-                                  updateDraft(row.vehicle.id, { fuelLiters: e.target.value })
+                                  updateDraft(row.vehicle.id, {
+                                    fuelLiters: sanitizeDecimalInput(e.target.value),
+                                  })
                                 }
                                 placeholder="35"
                                 aria-label={`Số lít đổ ${row.vehicle.plate}`}
-                                className="glass-input w-20 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                                className="glass-input w-20 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
 
                             <td className="py-2.5 px-2.5 align-middle">
                               <input
-                                type="number"
-                                min={0}
-                                step={1000}
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="off"
+                                spellCheck={false}
                                 disabled={demoMode}
                                 value={d.fuelCost}
+                                onKeyDown={(e) => handleNumericKeyDown(e, false)}
                                 onChange={(e) =>
-                                  updateDraft(row.vehicle.id, { fuelCost: e.target.value })
+                                  updateDraft(row.vehicle.id, {
+                                    fuelCost: sanitizeIntegerInput(e.target.value),
+                                  })
                                 }
                                 placeholder="850000"
                                 aria-label={`Chi phí nhiên liệu ${row.vehicle.plate}`}
-                                className="glass-input w-28 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-right tabular-nums"
+                                className="glass-input w-28 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
 
