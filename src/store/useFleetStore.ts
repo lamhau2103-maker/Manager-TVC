@@ -1279,8 +1279,12 @@ export function useFleetStore(options: UseFleetStoreOptions = {}) {
 
       const now = new Date().toISOString();
       const orderId = isEdit && isUuid(orderPayload.id) ? orderPayload.id! : createUuid();
+      const targetVehKey = normalizePlateKey(orderPayload.vehicle_id);
       const vehicle = dbRef.current.vehicles.find(
-        (v) => v.id === orderPayload.vehicle_id || v.plate === orderPayload.vehicle_id
+        (v) =>
+          v.id === orderPayload.vehicle_id ||
+          v.plate === orderPayload.vehicle_id ||
+          (targetVehKey && v.plate_key === targetVehKey)
       );
       if (!vehicle) {
         onSyncErrorRef.current?.('Không tìm thấy phương tiện cho phiếu bảo dưỡng này.');

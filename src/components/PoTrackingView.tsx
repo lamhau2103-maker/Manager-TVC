@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Check, Filter } from 'lucide-react';
+import { AlertTriangle, Check, Edit3, Filter } from 'lucide-react';
 import { MaintenanceItem, MaintenanceOrder, Vehicle } from '../types';
 import { buildPoBreakdown } from '../utils/analytics';
 import { formatCompactVND, formatDateVN, formatVND } from '../utils/format';
@@ -11,6 +11,7 @@ interface PoTrackingViewProps {
   canAssignPo?: boolean;
   onFilterByPo: (poNumber: string) => void;
   onAssignPo: (itemId: string, poNumber: string) => void;
+  onEditOrder?: (orderId: string) => void;
   onOpenVehicle: (vehicleId: string, plate?: string) => void;
 }
 
@@ -19,6 +20,7 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
   canAssignPo = true,
   onFilterByPo,
   onAssignPo,
+  onEditOrder,
   onOpenVehicle,
 }) => {
   const { lang } = useLanguage();
@@ -146,35 +148,47 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
                   </div>
 
                   {canAssignPo && (
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={val}
-                        onChange={(e) =>
-                          setDraftPos((prev) => ({
-                            ...prev,
-                            [it.id]: e.target.value.toUpperCase(),
-                          }))
-                        }
-                        placeholder={lang === 'th' ? 'เช่น PO-2026-1120' : 'VD: PO-2026-1120'}
-                        className="glass-input min-h-[44px] px-3 rounded-xl text-xs font-mono uppercase flex-1 min-w-0"
-                      />
-                      <button
-                        type="button"
-                        disabled={!val.trim()}
-                        onClick={() => {
-                          onAssignPo(it.id, val);
-                          setDraftPos((prev) => {
-                            const next = { ...prev };
-                            delete next[it.id];
-                            return next;
-                          });
-                        }}
-                        className="inline-flex items-center justify-center gap-1 min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold shrink-0 touch-press"
-                      >
-                        <Check className="w-4 h-4" />
-                        {lang === 'th' ? 'บันทึก' : 'Lưu'}
-                      </button>
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={val}
+                          onChange={(e) =>
+                            setDraftPos((prev) => ({
+                              ...prev,
+                              [it.id]: e.target.value.toUpperCase(),
+                            }))
+                          }
+                          placeholder={lang === 'th' ? 'เช่น PO-2026-1120' : 'VD: PO-2026-1120'}
+                          className="glass-input min-h-[44px] px-3 rounded-xl text-xs font-mono uppercase flex-1 min-w-0"
+                        />
+                        <button
+                          type="button"
+                          disabled={!val.trim()}
+                          onClick={() => {
+                            onAssignPo(it.id, val);
+                            setDraftPos((prev) => {
+                              const next = { ...prev };
+                              delete next[it.id];
+                              return next;
+                            });
+                          }}
+                          className="inline-flex items-center justify-center gap-1 min-h-[44px] px-4 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold shrink-0 touch-press"
+                        >
+                          <Check className="w-4 h-4" />
+                          {lang === 'th' ? 'บันทึก' : 'Lưu'}
+                        </button>
+                      </div>
+                      {onEditOrder && (
+                        <button
+                          type="button"
+                          onClick={() => onEditOrder(it.order.id)}
+                          className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300/90 text-amber-950 text-xs font-bold transition-colors touch-press"
+                        >
+                          <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                          {lang === 'th' ? 'เพิ่มเลขที่ PO (แก้ไขใบแจ้งซ่อม)' : 'Bổ sung PO (sửa phiếu)'}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -237,7 +251,7 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
                       </td>
                       {canAssignPo && (
                         <td className="py-2.5 px-4">
-                          <div className="flex items-center gap-1.5 min-w-[200px] max-w-[240px]">
+                          <div className="flex items-center gap-1.5 min-w-[290px]">
                             <input
                               type="text"
                               value={val}
@@ -248,7 +262,7 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
                                 }))
                               }
                               placeholder={lang === 'th' ? 'เช่น PO-2026-1120' : 'VD: PO-2026-1120'}
-                              className="glass-input h-9 px-2.5 rounded-lg text-xs font-mono uppercase w-full"
+                              className="glass-input h-9 px-2.5 rounded-lg text-xs font-mono uppercase w-36"
                             />
                             <button
                               type="button"
@@ -261,11 +275,26 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
                                   return next;
                                 });
                               }}
-                              className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold shrink-0"
+                              className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-40 text-white text-xs font-semibold shrink-0 whitespace-nowrap"
                             >
                               <Check className="w-3.5 h-3.5" />
                               {lang === 'th' ? 'บันทึก' : 'Lưu'}
                             </button>
+                            {onEditOrder && (
+                              <button
+                                type="button"
+                                onClick={() => onEditOrder(it.order.id)}
+                                title={
+                                  lang === 'th'
+                                    ? 'แก้ไขใบแจ้งซ่อมของรถคันนี้เพื่อเพิ่มเลขที่ PO'
+                                    : 'Chỉnh sửa phiếu bảo dưỡng của xe này để bổ sung số PO'
+                                }
+                                className="inline-flex items-center gap-1 h-9 px-3 rounded-lg bg-amber-100 hover:bg-amber-200 border border-amber-300/90 text-amber-950 text-xs font-bold shrink-0 whitespace-nowrap transition-colors touch-press"
+                              >
+                                <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                {lang === 'th' ? 'เพิ่มเลขที่ PO' : 'Bổ sung PO'}
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}

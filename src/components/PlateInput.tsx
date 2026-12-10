@@ -284,7 +284,16 @@ export const PlateInput: React.FC<PlateInputProps> = ({
           htmlFor={id}
           className="block text-xs font-semibold text-slate-700 mb-1.5"
         >
-          {label}
+          {label.includes('*')
+            ? label.split('*').map((part, idx, arr) => (
+                <React.Fragment key={idx}>
+                  {part}
+                  {idx < arr.length - 1 && (
+                    <span className="text-red-600 font-bold">*</span>
+                  )}
+                </React.Fragment>
+              ))
+            : label}
         </label>
       )}
 

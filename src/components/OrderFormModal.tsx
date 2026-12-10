@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -34,6 +34,7 @@ import {
   REFERENCE_TODAY,
 } from '../utils/format';
 import { PlateInput } from './PlateInput';
+import { normalizePlateKey } from '../utils/plate';
 import { useLanguage } from '../contexts/LanguageContext';
 import {
   interpolate,
@@ -52,8 +53,23 @@ interface DraftItem {
   preservedPartName?: string;
   item_name: string;
   action: MaintenanceAction;
-  quantity: number;
+  quantity: number | '';
   po_number: string;
+}
+
+function renderLabelWithStar(label: string) {
+  if (!label.includes('*')) return label;
+  const parts = label.split('*');
+  return (
+    <>
+      {parts.map((part, idx) => (
+        <React.Fragment key={idx}>
+          {part}
+          {idx < parts.length - 1 && <span className="text-red-600 font-bold">*</span>}
+        </React.Fragment>
+      ))}
+    </>
+  );
 }
 
 function createEmptyDraftItem(defaultPo = ''): DraftItem {
@@ -186,6 +202,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const [note, setNote] = useState('');
   const [confirmKmOverride, setConfirmKmOverride] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
 
   // Admin pre-loaded plate list panel state
   const [showAdminPanel, setShowAdminPanel] = useState(false);
@@ -203,17 +220,34 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setAdminFeedback(null);
 
     if (editingOrder) {
-      const veh = vehicles.find((v) => v.id === editingOrder.vehicle_id);
+      const editingPlateKey = normalizePlateKey(
+        editingOrder.vehicle?.plate || editingOrder.vehicle_id
+      );
+      const veh =
+        editingOrder.vehicle ??
+        vehicles.find(
+          (v) =>
+            v.id === editingOrder.vehicle_id ||
+            v.plate === editingOrder.vehicle_id ||
+            (editingPlateKey && v.plate_key === editingPlateKey)
+        );
       setServiceDate(editingOrder.service_date);
-      setPlateText(veh?.plate ?? '');
-      setSelectedVehicleId(editingOrder.vehicle_id);
-      setOdometerKm(editingOrder.odometer_km ? String(editingOrder.odometer_km) : '');
+      setPlateText(veh?.plate ?? editingOrder.vehicle?.plate ?? editingOrder.vehicle_id ?? '');
+      setSelectedVehicleId(veh?.id ?? editingOrder.vehicle_id);
+      setOdometerKm(
+        editingOrder.odometer_km !== undefined && editingOrder.odometer_km !== null
+          ? String(editingOrder.odometer_km)
+          : ''
+      );
       setServiceIntervalKm(
         String(editingOrder.service_interval_km || veh?.service_interval_km || 10000)
       );
       setServiceType(editingOrder.service_type);
       setGarage(editingOrder.garage);
-      setDriverName(editingOrder.driver_name);
+      setDriverName(
+        editingOrder.driver_name ||
+          (veh?.driver_name && veh.driver_name !== 'Chưa phân công' ? veh.driver_name : '')
+      );
       setTotalOrderAmountInput(
         editingOrder.totalAmount > 0 ? String(editingOrder.totalAmount) : ''
       );
@@ -266,10 +300,23 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     preselectedVehicleId,
   ]);
 
-  const selectedVehicle = useMemo(
-    () => vehicles.find((v) => v.id === selectedVehicleId),
-    [vehicles, selectedVehicleId]
-  );
+  const selectedVehicle = useMemo(() => {
+    if (!selectedVehicleId) return undefined;
+    const key = normalizePlateKey(selectedVehicleId);
+    return vehicles.find(
+      (v) => v.id === selectedVehicleId || v.plate === selectedVehicleId || (key && v.plate_key === key)
+    );
+  }, [vehicles, selectedVehicleId]);
+
+  const matchesSelectedVehicle = (orderVehicleId: string) => {
+    if (!selectedVehicleId) return false;
+    if (orderVehicleId === selectedVehicleId) return true;
+    if (!selectedVehicle) return false;
+    return (
+      orderVehicleId === selectedVehicle.plate ||
+      normalizePlateKey(orderVehicleId) === selectedVehicle.plate_key
+    );
+  };
 
   // 3 most recent maintenance orders for selected vehicle
   const recentVehicleOrders = useMemo(() => {
@@ -281,7 +328,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       itemsByOrder.set(it.order_id, arr);
     }
     return allOrders
-      .filter((o) => o.vehicle_id === selectedVehicleId && o.id !== editingOrder?.id)
+      .filter((o) => matchesSelectedVehicle(o.vehicle_id) && o.id !== editingOrder?.id)
       .sort((a, b) => b.service_date.localeCompare(a.service_date))
       .slice(0, 3)
       .map((o) => {
@@ -293,31 +340,31 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
           summary: list.map((x) => x.item_name).slice(0, 2).join(', '),
         };
       });
-  }, [selectedVehicleId, allOrders, allItems, editingOrder?.id]);
+  }, [selectedVehicleId, selectedVehicle, allOrders, allItems, editingOrder?.id]);
 
   // Latest prior odometer km before current serviceDate
   const priorMaxKm = useMemo(() => {
     if (!selectedVehicleId) return 0;
     const prevOrders = allOrders.filter(
       (o) =>
-        o.vehicle_id === selectedVehicleId &&
+        matchesSelectedVehicle(o.vehicle_id) &&
         o.id !== editingOrder?.id &&
         o.service_date <= serviceDate &&
         o.odometer_km > 0
     );
     if (prevOrders.length === 0) return 0;
     return Math.max(...prevOrders.map((o) => o.odometer_km));
-  }, [selectedVehicleId, allOrders, serviceDate, editingOrder?.id]);
+  }, [selectedVehicleId, selectedVehicle, allOrders, serviceDate, editingOrder?.id]);
 
   // Same vehicle + same date duplicate check
   const sameDayOrder = useMemo(() => {
     if (!selectedVehicleId || !serviceDate || editingOrder) return null;
     return (
       allOrders.find(
-        (o) => o.vehicle_id === selectedVehicleId && o.service_date === serviceDate
+        (o) => matchesSelectedVehicle(o.vehicle_id) && o.service_date === serviceDate
       ) ?? null
     );
-  }, [selectedVehicleId, serviceDate, allOrders, editingOrder]);
+  }, [selectedVehicleId, selectedVehicle, serviceDate, allOrders, editingOrder]);
 
   const numericKm = Number(odometerKm) || 0;
   const numericIntervalKm = Math.max(1000, Number(serviceIntervalKm) || 10000);
@@ -398,33 +445,60 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     setDraftItems((prev) => (prev.length <= 1 ? prev : prev.filter((r) => r.localId !== localId)));
   };
 
+  const failValidation = (msg: string): false => {
+    setErrorMsg(msg);
+    bodyScrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    return false;
+  };
+
   const validateDraft = (): boolean => {
     setErrorMsg('');
     if (!serviceDate) {
-      setErrorMsg(om.errDateRequired);
-      return false;
+      return failValidation(om.errDateRequired);
     }
     if (!selectedVehicleId) {
-      setErrorMsg(om.errVehicleRequired);
-      return false;
+      return failValidation(om.errVehicleRequired);
+    }
+    const trimmedKm = odometerKm.trim();
+    if (!trimmedKm || !Number.isFinite(Number(trimmedKm)) || Number(trimmedKm) < 0) {
+      return failValidation(om.errOdometerRequired);
     }
     if (isKmLowerThanPrior && !confirmKmOverride) {
-      setErrorMsg(
+      return failValidation(
         interpolate(om.errLowerKmConfirm, {
           curr: numericKm.toLocaleString(numLocale),
           prior: priorMaxKm.toLocaleString(numLocale),
         })
       );
-      return false;
     }
-    const validItems = draftItems.filter((it) => it.item_name.trim().length > 0);
-    if (validItems.length === 0) {
-      setErrorMsg(om.errItemRequired);
-      return false;
+    if (!serviceType) {
+      return failValidation(om.errGarageRequired);
+    }
+    if (!garage.trim()) {
+      return failValidation(om.errGarageRequired);
+    }
+    if (!driverName.trim()) {
+      return failValidation(om.errDriverRequired);
+    }
+    if (draftItems.length === 0) {
+      return failValidation(om.errItemRequired);
+    }
+    for (let idx = 0; idx < draftItems.length; idx++) {
+      const it = draftItems[idx];
+      const rowNum = idx + 1;
+      if (!it.item_name.trim()) {
+        return failValidation(interpolate(om.errItemRowNameRequired, { index: rowNum }));
+      }
+      const qtyNum = Number(it.quantity);
+      if (it.quantity === '' || !Number.isFinite(qtyNum) || qtyNum <= 0) {
+        return failValidation(interpolate(om.errItemRowQtyRequired, { index: rowNum }));
+      }
+      if (!it.po_number.trim()) {
+        return failValidation(interpolate(om.errItemRowPoRequired, { index: rowNum }));
+      }
     }
     if (totalOrderAmount <= 0) {
-      setErrorMsg(om.errTotalRequired);
-      return false;
+      return failValidation(om.errTotalRequired);
     }
     return true;
   };
@@ -436,7 +510,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     const validDrafts = draftItems.filter((it) => it.item_name.trim().length > 0);
     const distributedItems = distributeOrderTotalAcrossItems(validDrafts, totalOrderAmount);
 
-    const finalDriverName = driverName.trim() || selectedVehicle?.driver_name || '';
+    const safeIntervalKm = serviceIntervalKm.trim()
+      ? Math.max(1000, Number(serviceIntervalKm) || 10000)
+      : selectedVehicle?.service_interval_km || 10000;
 
     onSaveOrder(
       {
@@ -444,9 +520,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         vehicle_id: selectedVehicleId,
         service_date: serviceDate,
         odometer_km: numericKm,
-        service_interval_km: numericIntervalKm,
-        garage: garage.trim() || 'Chưa xác định',
-        driver_name: finalDriverName,
+        service_interval_km: safeIntervalKm,
+        garage: garage.trim(),
+        driver_name: driverName.trim(),
         service_type: serviceType,
         note: note.trim(),
       },
@@ -457,11 +533,22 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
   const handleMergeIntoSameDay = () => {
     if (!effectiveIsAdmin || !sameDayOrder) return;
-    const validDrafts = draftItems.filter((it) => it.item_name.trim().length > 0);
-    if (validDrafts.length === 0) {
-      setErrorMsg(om.errMergeNeedItem);
+    if (draftItems.length === 0) {
+      failValidation(om.errMergeNeedItem);
       return;
     }
+    for (let idx = 0; idx < draftItems.length; idx++) {
+      const it = draftItems[idx];
+      if (!it.item_name.trim()) {
+        failValidation(interpolate(om.errItemRowNameRequired, { index: idx + 1 }));
+        return;
+      }
+      if (!it.po_number.trim()) {
+        failValidation(interpolate(om.errItemRowPoRequired, { index: idx + 1 }));
+        return;
+      }
+    }
+    const validDrafts = draftItems.filter((it) => it.item_name.trim().length > 0);
     const distributed = distributeOrderTotalAcrossItems(validDrafts, totalOrderAmount).map(
       ({ id: _ignore, ...rest }) => rest
     );
@@ -492,6 +579,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
       }}
     >
       <form
+        noValidate
         onSubmit={handleSubmit}
         onFocusCapture={handleFormFocusCapture}
         className="w-full sm:max-w-[720px] lg:max-w-4xl max-h-[92dvh] flex flex-col glass-panel-strong rounded-t-3xl sm:rounded-3xl overflow-hidden shadow-2xl border border-white/90 relative animate-sheet-up"
@@ -550,7 +638,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         </div>
 
         {/* Scrollable Unified Body */}
-        <div className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
+        <div ref={bodyScrollRef} className="relative z-10 flex-1 overflow-y-auto p-4 sm:p-6 space-y-4">
           {errorMsg && (
             <div className="p-3.5 rounded-2xl bg-red-50/85 backdrop-blur-md border border-red-200/90 text-red-900 text-xs font-semibold flex items-start gap-2.5 shadow-xs">
               <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
@@ -690,7 +778,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-service-date"
                     className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap"
                   >
-                    {om.fieldDate}
+                    {renderLabelWithStar(om.fieldDate)}
                   </label>
                   <input
                     id="order-service-date"
@@ -733,12 +821,13 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-odometer-km"
                     className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap"
                   >
-                    {om.fieldOdometer}
+                    {renderLabelWithStar(om.fieldOdometer)}
                   </label>
                   <input
                     id="order-odometer-km"
                     type="number"
                     min={0}
+                    required
                     value={odometerKm}
                     onChange={(e) => {
                       setOdometerKm(e.target.value);
@@ -780,10 +869,11 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-service-type"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    {om.fieldServiceType}
+                    {renderLabelWithStar(om.fieldServiceType)}
                   </label>
                   <select
                     id="order-service-type"
+                    required
                     value={serviceType}
                     onChange={(e) => setServiceType(e.target.value as ServiceType)}
                     className="glass-input w-full h-10 px-3 rounded-xl text-xs font-medium text-slate-900"
@@ -802,11 +892,12 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-garage"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    {om.fieldGarage}
+                    {renderLabelWithStar(om.fieldGarage)}
                   </label>
                   <input
                     id="order-garage"
                     type="text"
+                    required
                     list="garage-datalist"
                     value={garage}
                     onChange={(e) => setGarage(e.target.value)}
@@ -826,11 +917,12 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-driver"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    {om.fieldDriver}
+                    {renderLabelWithStar(om.fieldDriver)}
                   </label>
                   <input
                     id="order-driver"
                     type="text"
+                    required
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
                     placeholder={om.fieldDriverPlaceholder}
@@ -1013,10 +1105,11 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                       <div className="sm:col-span-12 md:col-span-5 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          {om.colItemName}
+                          {renderLabelWithStar(om.colItemName)}
                         </label>
                         <input
                           type="text"
+                          required
                           value={row.item_name}
                           onChange={(e) => updateItem(row.localId, { item_name: e.target.value })}
                           placeholder={om.colItemPlaceholder}
@@ -1026,9 +1119,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
                       <div className="sm:col-span-5 md:col-span-2 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          {om.colAction}
+                          {renderLabelWithStar(om.colAction)}
                         </label>
                         <select
+                          required
                           value={row.action}
                           onChange={(e) =>
                             updateItem(row.localId, {
@@ -1044,32 +1138,41 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
                       <div className="sm:col-span-3 md:col-span-2 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          {om.colQty}
+                          {renderLabelWithStar(om.colQty)}
                         </label>
                         <input
                           type="number"
                           min={1}
                           step="any"
+                          required
                           value={row.quantity}
-                          onChange={(e) =>
-                            updateItem(row.localId, { quantity: Number(e.target.value) })
-                          }
+                          onChange={(e) => {
+                            const raw = e.target.value;
+                            updateItem(row.localId, {
+                              quantity: raw === '' ? '' : Number(raw),
+                            });
+                          }}
                           className="glass-input w-full h-10 sm:h-9 px-2.5 rounded-xl text-xs font-mono text-right"
                         />
                       </div>
 
                       <div className="sm:col-span-4 md:col-span-3 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          {om.colPo}
+                          {renderLabelWithStar(om.colPo)}
                         </label>
                         <input
                           type="text"
+                          required
                           value={row.po_number}
                           onChange={(e) =>
                             updateItem(row.localId, { po_number: e.target.value.toUpperCase() })
                           }
                           placeholder="PO-2026-..."
-                          className="glass-input w-full h-10 sm:h-9 px-2.5 rounded-xl text-xs font-mono uppercase"
+                          className={`glass-input w-full h-10 sm:h-9 px-2.5 rounded-xl text-xs font-mono uppercase ${
+                            editingOrder && !row.po_number.trim()
+                              ? 'border-amber-400! ring-2 ring-amber-400/25'
+                              : ''
+                          }`}
                         />
                       </div>
                     </div>
@@ -1088,7 +1191,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-total-amount"
                     className="block text-xs font-extrabold text-blue-950"
                   >
-                    {om.totalAmountLabel}
+                    {renderLabelWithStar(om.totalAmountLabel)}
                   </label>
                   <p className="text-[11px] text-slate-600 mt-0.5">
                     {om.totalAmountDesc}

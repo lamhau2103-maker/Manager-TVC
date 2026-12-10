@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardList,
+  Edit3,
   Filter,
   Gauge,
   Plus,
@@ -40,11 +41,13 @@ interface VehicleQuickDrawerProps {
   allItems: MaintenanceItem[];
   isFilteredByThisVehicle: boolean;
   canCreateOrderForVehicle: boolean;
+  canEditOrders?: boolean;
   liveTodayISO?: string;
   onClose: () => void;
   onToggleFilterByVehicle: (vehicle: Vehicle) => void;
   onOpenFullProfile: (vehicleId: string, plate: string) => void;
   onCreateOrderForVehicle?: (vehicleId: string) => void;
+  onEditOrder?: (order: EnrichedOrder) => void;
 }
 
 export const VehicleQuickDrawer: React.FC<VehicleQuickDrawerProps> = ({
@@ -53,11 +56,13 @@ export const VehicleQuickDrawer: React.FC<VehicleQuickDrawerProps> = ({
   allItems,
   isFilteredByThisVehicle,
   canCreateOrderForVehicle,
+  canEditOrders = false,
   liveTodayISO = getLocalISODate(),
   onClose,
   onToggleFilterByVehicle,
   onOpenFullProfile,
   onCreateOrderForVehicle,
+  onEditOrder,
 }) => {
   const { lang } = useLanguage();
   const numLocale = lang === 'th' ? 'en-US' : 'vi-VN';
@@ -337,9 +342,29 @@ export const VehicleQuickDrawer: React.FC<VehicleQuickDrawerProps> = ({
                               {translateServiceType(ord.service_type, lang)}
                             </span>
                           </div>
-                          <span className="font-mono text-xs font-extrabold text-slate-950 tabular-nums shrink-0">
-                            {formatVND(ord.totalAmount, lang)}
-                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-mono text-xs font-extrabold text-slate-950 tabular-nums">
+                              {formatVND(ord.totalAmount, lang)}
+                            </span>
+                            {canEditOrders && onEditOrder && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  onClose();
+                                  onEditOrder(ord);
+                                }}
+                                title={
+                                  lang === 'th'
+                                    ? 'แก้ไขใบแจ้งซ่อมบำรุงนี้'
+                                    : 'Chỉnh sửa phiếu bảo dưỡng này'
+                                }
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200/80 text-[11px] font-bold transition-colors touch-press"
+                              >
+                                <Edit3 className="w-3 h-3 shrink-0" />
+                                <span>{lang === 'th' ? 'แก้ไข' : 'Sửa'}</span>
+                              </button>
+                            )}
+                          </div>
                         </div>
 
                         <div className="text-[11px] text-slate-600 flex flex-wrap items-center justify-between gap-1">

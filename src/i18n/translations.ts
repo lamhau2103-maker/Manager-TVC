@@ -543,8 +543,14 @@ export interface Translations {
     saveCreateBtn: string;
     errDateRequired: string;
     errVehicleRequired: string;
+    errOdometerRequired: string;
+    errGarageRequired: string;
+    errDriverRequired: string;
     errLowerKmConfirm: string;
     errItemRequired: string;
+    errItemRowNameRequired: string;
+    errItemRowQtyRequired: string;
+    errItemRowPoRequired: string;
     errTotalRequired: string;
     errMergeNeedItem: string;
     unspecifiedGarage: string;
@@ -1132,12 +1138,12 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       fieldDate: 'Ngày bảo dưỡng *',
       fieldPlateLabel: 'Biển số xe * ({count} xe đã nạp)',
       fieldPlatePlaceholder: 'Bấm để xổ danh sách hoặc gõ biển số...',
-      fieldOdometer: 'Số km hiện tại',
+      fieldOdometer: 'Số km hiện tại *',
       fieldIntervalKm: 'Chu kỳ km / lần',
-      fieldServiceType: 'Loại bảo dưỡng',
-      fieldGarage: 'Gara',
+      fieldServiceType: 'Loại bảo dưỡng *',
+      fieldGarage: 'Gara *',
       fieldGaragePlaceholder: 'Chọn hoặc nhập tên gara',
-      fieldDriver: 'Tên tài xế',
+      fieldDriver: 'Tên tài xế *',
       fieldDriverPlaceholder: 'Họ và tên tài xế',
       regDuePrefix: 'Hạn ĐK:',
       notEntered: 'Chưa nhập',
@@ -1156,9 +1162,9 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       removeRowAria: 'Xóa dòng hạng mục',
       colItemName: 'Tên hạng mục *',
       colItemPlaceholder: 'VD: Thay má phanh trước, thay nhớt động cơ...',
-      colAction: 'Hành động',
-      colQty: 'SL',
-      colPo: 'Số PO (hạng mục)',
+      colAction: 'Hành động *',
+      colQty: 'SL *',
+      colPo: 'Số PO (hạng mục) *',
       totalAmountLabel: 'Thành tiền tổng của cả phiếu bảo dưỡng (VNĐ) *',
       totalAmountDesc: 'Nhập tổng giá trị thanh toán của cả phiếu bảo dưỡng — hệ thống tự phân bổ chính xác theo PO & hạng mục',
       noteLabel: 'Ghi chú phiếu (tùy chọn)',
@@ -1169,8 +1175,14 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       saveCreateBtn: 'Lưu phiếu bảo dưỡng',
       errDateRequired: 'Vui lòng chọn ngày bảo dưỡng.',
       errVehicleRequired: 'Vui lòng chọn biển số xe từ danh sách (hoặc bấm "+ Tạo nhanh xe mới" / "Admin: Nạp biển số").',
+      errOdometerRequired: 'Vui lòng nhập Số km hiện tại.',
+      errGarageRequired: 'Vui lòng nhập hoặc chọn tên Gara.',
+      errDriverRequired: 'Vui lòng nhập Tên tài xế.',
       errLowerKmConfirm: 'Số km ({curr} km) nhỏ hơn lần bảo dưỡng trước ({prior} km). Hãy kiểm tra lại hoặc tích xác nhận giữ nguyên số km này.',
       errItemRequired: 'Cần nhập ít nhất 1 tên hạng mục bảo dưỡng.',
+      errItemRowNameRequired: 'Vui lòng nhập Tên hạng mục cho Hạng mục #{index}.',
+      errItemRowQtyRequired: 'Vui lòng nhập Số lượng (> 0) cho Hạng mục #{index}.',
+      errItemRowPoRequired: 'Vui lòng nhập Số PO cho Hạng mục #{index}.',
       errTotalRequired: 'Vui lòng nhập Thành tiền tổng của cả phiếu bảo dưỡng (> 0 đ).',
       errMergeNeedItem: 'Hãy nhập ít nhất 1 tên hạng mục trước khi gộp vào phiếu cũ.',
       unspecifiedGarage: 'Chưa xác định',
@@ -1757,12 +1769,12 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       fieldDate: 'วันที่ซ่อมบำรุง *',
       fieldPlateLabel: 'ทะเบียนรถ * (โหลดแล้ว {count} คัน)',
       fieldPlatePlaceholder: 'คลิกเพื่อเลือกจากรายการ หรือพิมพ์ทะเบียนรถ...',
-      fieldOdometer: 'เลขไมล์ปัจจุบัน',
+      fieldOdometer: 'เลขไมล์ปัจจุบัน *',
       fieldIntervalKm: 'รอบ กม. / ครั้ง',
-      fieldServiceType: 'ประเภทการซ่อมบำรุง',
-      fieldGarage: 'อู่ซ่อมรถ / ศูนย์บริการ',
+      fieldServiceType: 'ประเภทการซ่อมบำรุง *',
+      fieldGarage: 'อู่ซ่อมรถ / ศูนย์บริการ *',
       fieldGaragePlaceholder: 'เลือกหรือพิมพ์ชื่ออู่ซ่อมรถ',
-      fieldDriver: 'ชื่อพนักงานขับรถ',
+      fieldDriver: 'ชื่อพนักงานขับรถ *',
       fieldDriverPlaceholder: 'ชื่อ-นามสกุล พนักงานขับรถ',
       regDuePrefix: 'วันตรวจสภาพ:',
       notEntered: 'ยังไม่ระบุ',
@@ -1781,9 +1793,9 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       removeRowAria: 'ลบรายการแถวนี้',
       colItemName: 'ชื่อรายการซ่อมบำรุง *',
       colItemPlaceholder: 'เช่น เปลี่ยนผ้าเบรกหน้า, เปลี่ยนถ่ายน้ำมันเครื่อง...',
-      colAction: 'การดำเนินการ',
-      colQty: 'จำนวน',
-      colPo: 'เลขที่ PO (รายการ)',
+      colAction: 'การดำเนินการ *',
+      colQty: 'จำนวน *',
+      colPo: 'เลขที่ PO (รายการ) *',
       totalAmountLabel: 'ยอดเงินรวมทั้งใบแจ้งซ่อมบำรุง (ดอง) *',
       totalAmountDesc: 'กรอกยอดชำระรวมของใบแจ้งซ่อมทั้งฉบับ — ระบบจะกระจายยอดตามเลขที่ PO และรายการย่อยให้อัตโนมัติ',
       noteLabel: 'หมายเหตุใบซ่อม (ไม่บังคับ)',
@@ -1794,8 +1806,14 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       saveCreateBtn: 'บันทึกใบแจ้งซ่อมบำรุง',
       errDateRequired: 'กรุณาเลือกวันที่ซ่อมบำรุง',
       errVehicleRequired: 'กรุณาเลือกทะเบียนรถจากรายการ (หรือกด "+ เพิ่มรถใหม่ด่วน" / "Admin: นำเข้าทะเบียนรถ")',
+      errOdometerRequired: 'กรุณากรอกเลขไมล์ปัจจุบัน',
+      errGarageRequired: 'กรุณาเลือกหรือกรอกชื่ออู่ซ่อมรถ / ศูนย์บริการ',
+      errDriverRequired: 'กรุณากรอกชื่อพนักงานขับรถ',
       errLowerKmConfirm: 'เลขไมล์ ({curr} กม.) น้อยกว่าครั้งก่อน ({prior} กม.) กรุณาตรวจสอบหรือติ๊กยืนยันเพื่อบันทึกค่านี้',
       errItemRequired: 'กรุณากรอกชื่อรายการซ่อมบำรุงอย่างน้อย 1 รายการ',
+      errItemRowNameRequired: 'กรุณากรอกชื่อรายการซ่อมบำรุงในรายการที่ #{index}',
+      errItemRowQtyRequired: 'กรุณากรอกจำนวน (> 0) ในรายการที่ #{index}',
+      errItemRowPoRequired: 'กรุณากรอกเลขที่ PO ในรายการที่ #{index}',
       errTotalRequired: 'กรุณากรอกยอดเงินรวมทั้งใบแจ้งซ่อม (> 0 ดอง)',
       errMergeNeedItem: 'กรุณากรอกชื่อรายการอย่างน้อย 1 รายการก่อนรวมเข้าใบเดิม',
       unspecifiedGarage: 'ไม่ระบุอู่ซ่อม',

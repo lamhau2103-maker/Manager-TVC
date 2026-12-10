@@ -363,19 +363,35 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                               <strong className="text-slate-900">{it.quantity}</strong> ·{' '}
                               {formatVND(it.amount, lang)}
                             </span>
-                            {it.po_number ? (
-                              <button
-                                type="button"
-                                onClick={() => onFilterByPo?.(it.po_number)}
-                                className="font-bold text-blue-700 underline underline-offset-2"
-                              >
-                                {it.po_number}
-                              </button>
-                            ) : (
-                              <span className="text-amber-700 font-semibold">
-                                {lang === 'th' ? 'ยังไม่มี PO' : 'Chưa có PO'}
-                              </span>
-                            )}
+                            <div className="flex items-center gap-2">
+                              {it.po_number ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onFilterByPo?.(it.po_number)}
+                                  className="font-bold text-blue-700 underline underline-offset-2"
+                                >
+                                  {it.po_number}
+                                </button>
+                              ) : (
+                                <span className="text-amber-700 font-semibold">
+                                  {lang === 'th' ? 'ยังไม่มี PO' : 'Chưa có PO'}
+                                </span>
+                              )}
+                              {canModifyOrders && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    onEditOrder(ord);
+                                  }}
+                                  title={t.ordersTable.editTitle}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 font-sans font-bold border border-blue-200/80 transition-colors touch-press"
+                                >
+                                  <Edit3 className="w-3 h-3 shrink-0" />
+                                  <span>{lang === 'th' ? 'แก้ไข' : 'Sửa'}</span>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
                       ))}
@@ -600,6 +616,11 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                                       </th>
                                       <th className="py-2 px-3 font-semibold text-right">{t.ordersTable.colAmount}</th>
                                       <th className="py-2 px-3 font-semibold">{t.ordersTable.colPo}</th>
+                                      {canModifyOrders && (
+                                        <th className="py-2 px-3 font-semibold text-right whitespace-nowrap no-print">
+                                          {t.ordersTable.colManage}
+                                        </th>
+                                      )}
                                     </tr>
                                   </thead>
                                   <tbody className="divide-y divide-slate-100">
@@ -649,6 +670,22 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
                                             </span>
                                           )}
                                         </td>
+                                        {canModifyOrders && (
+                                          <td className="py-2 px-3 text-right whitespace-nowrap no-print">
+                                            <button
+                                              type="button"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                onEditOrder(ord);
+                                              }}
+                                              title={t.ordersTable.editTitle}
+                                              className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 font-semibold transition-colors"
+                                            >
+                                              <Edit3 className="w-3.5 h-3.5 shrink-0" />
+                                              <span>{lang === 'th' ? 'แก้ไข' : 'Sửa'}</span>
+                                            </button>
+                                          </td>
+                                        )}
                                       </tr>
                                     ))}
                                   </tbody>

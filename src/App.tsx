@@ -618,7 +618,15 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   };
 
   const openEditOrder = (order: EnrichedOrder) => {
-    if (!isAdmin || demoMode) return;
+    if (!isAdmin) return;
+    if (demoMode) {
+      showToast(
+        lang === 'th'
+          ? 'กำลังเปิดโหมดข้อมูลตัวอย่าง — กรุณาปิดข้อมูลตัวอย่างก่อนแก้ไขใบแจ้งซ่อม'
+          : 'Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu trước khi sửa phiếu.'
+      );
+      return;
+    }
     setEditingOrder(order);
     setPreselectedVehicleId(null);
     setOrderModalOpen(true);
@@ -1887,6 +1895,21 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         : `Đã gắn số PO ${po.trim().toUpperCase()} cho hạng mục.`
                     );
                   }}
+                  onEditOrder={(orderId) => {
+                    const targetOrder =
+                      currentFiltered.orders.find((o) => o.id === orderId) ??
+                      filterEnrichedOrders(
+                        activeDataset.vehicles,
+                        activeDataset.orders,
+                        activeDataset.items,
+                        { ...filters, plateKey: '', poNumber: '', serviceType: '' },
+                        undefined,
+                        true
+                      ).orders.find((o) => o.id === orderId);
+                    if (targetOrder) {
+                      openEditOrder(targetOrder);
+                    }
+                  }}
                   onOpenVehicle={openVehicleProfile}
                 />
               )}
@@ -1988,6 +2011,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
             normalizePlateKey(filters.plateKey) === normalizePlateKey(drawerVehicle.plate)
         )}
         canCreateOrderForVehicle={Boolean(drawerVehicle && !demoMode)}
+        canEditOrders={isAdmin && !demoMode}
         onClose={() => setDrawerVehicleId(null)}
         onToggleFilterByVehicle={handleToggleCrossFilterPlate}
         onOpenFullProfile={(vid, plate) => {
@@ -2002,6 +2026,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onCreateOrderForVehicle={!demoMode ? (vid) => openNewOrder(vid) : undefined}
+        onEditOrder={openEditOrder}
       />
 
       {/* Modals */}
@@ -2020,8 +2045,14 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           if (!isAdmin) return;
           const savedId = store.saveOrder(orderPayload, itemPayloads);
           if (!savedId) return;
+          const targetKey = normalizePlateKey(orderPayload.vehicle_id);
           const plateStr =
-            store.vehicles.find((v) => v.id === orderPayload.vehicle_id)?.plate || '';
+            store.vehicles.find(
+              (v) =>
+                v.id === orderPayload.vehicle_id ||
+                v.plate === orderPayload.vehicle_id ||
+                (targetKey && v.plate_key === targetKey)
+            )?.plate || orderPayload.vehicle_id;
           showToast(
             orderPayload.id
               ? fmt(t.toasts.orderUpdated, { plate: plateStr })
