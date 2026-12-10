@@ -13,13 +13,16 @@ interface LoginLampProps {
 interface DustMote {
   left: number;
   top: number;
+  size: number;
   duration: number;
   dx: number;
   dy: number;
 }
 
-const BASE = 110;
-const MAX = 90;
+const BASE_CORD = 114;
+const MAX_PULL = 88;
+const DETENT_PULL = 42;
+const BEAD_COUNT = 17;
 
 function isNetworkError(err: unknown): boolean {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
@@ -57,8 +60,10 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
   // DOM refs
   const stageRef = useRef<HTMLDivElement | null>(null);
   const lampRef = useRef<HTMLDivElement | null>(null);
-  const cordRef = useRef<HTMLDivElement | null>(null);
   const knobRef = useRef<HTMLDivElement | null>(null);
+  const chainWireRef = useRef<SVGPathElement | null>(null);
+  const beadRefs = useRef<(SVGCircleElement | null)[]>([]);
+  const ferruleRef = useRef<SVGCircleElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const userInputRef = useRef<HTMLInputElement | null>(null);
   const passInputRef = useRef<HTMLInputElement | null>(null);
@@ -66,15 +71,36 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
   const coneRef = useRef<HTMLDivElement | null>(null);
   const ambientRef = useRef<HTMLDivElement | null>(null);
   const bulbLitRef = useRef<HTMLDivElement | null>(null);
-  const rimLitRef = useRef<HTMLDivElement | null>(null);
+  const rimLitRef = useRef<SVGGElement | null>(null);
+  const filamentLitRef = useRef<SVGGElement | null>(null);
 
   // Mutable animation & audio refs
   const isOnRef = useRef(false);
   const scaleRef = useRef(1);
   const dirRef = useRef(1);
   const audioCtxRef = useRef<AudioContext | null>(null);
-  const dragRef = useRef({ active: false, y0: 0, pull: 0, moved: 0 });
+  const dragRef = useRef({
+    active: false,
+    x0: 0,
+    y0: 0,
+    pull: 0,
+    moved: 0,
+    toggled: false,
+  });
   const timersRef = useRef<number[]>([]);
+  const rafRef = useRef<number | null>(null);
+
+  // Spring physics state for curved bead chain + brass finial + pendulum lamp
+  const physicsRef = useRef({
+    cx: 0,
+    cy: BASE_CORD,
+    vx: 0,
+    vy: 0,
+    tx: 0,
+    ty: BASE_CORD,
+    angle: 0,
+    angVel: 0,
+  });
 
   const scheduleTimer = useCallback((fn: () => void, ms: number) => {
     const id = window.setTimeout(fn, ms);
@@ -82,28 +108,170 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     return id;
   }, []);
 
+  const prefersReducedMotion = useCallback(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false;
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }, []);
+
+  // Paint the articulated SVG cord wire, spherical metallic beads, brass ferrule, and turned finial knob
+  const paintPhysics = useCallback(() => {
+    const p = physicsRef.current;
+    const svgCenterX = 70;
+    const startY = 0;
+    const endX = svgCenterX + p.cx;
+    const endY = Math.max(40, p.cy);
+
+    // Quadratic curve control point gives authentic gravity + tension sag when pulled sideways
+    const ctrlX = svgCenterX + p.cx * 0.32 - p.angle * 1.4;
+    const ctrlY = endY * 0.56;
+
+    if (chainWireRef.current) {
+      chainWireRef.current.setAttribute(
+        'd',
+        `M ${svgCenterX} ${startY} Q ${ctrlX.toFixed(2)} ${ctrlY.toFixed(2)} ${endX.toFixed(
+          2
+        )} ${endY.toFixed(2)}`
+      );
+    }
+
+    // Evaluate quadratic Bezier B(t) so every brass bead stays circular and evenly spaced
+    for (let i = 0; i < BEAD_COUNT; i++) {
+      const bead = beadRefs.current[i];
+      if (!bead) continue;
+      const t = (i + 0.8) / (BEAD_COUNT + 0.8);
+      const mt = 1 - t;
+      const bx = mt * mt * svgCenterX + 2 * mt * t * ctrlX + t * t * endX;
+      const by = mt * mt * startY + 2 * mt * t * ctrlY + t * t * endY;
+      bead.setAttribute('cx', bx.toFixed(2));
+      bead.setAttribute('cy', by.toFixed(2));
+    }
+
+    if (ferruleRef.current) {
+      ferruleRef.current.setAttribute('cx', endX.toFixed(2));
+      ferruleRef.current.setAttribute('cy', endY.toFixed(2));
+    }
+
+    if (knobRef.current) {
+      // Tangent vector at t=1 for realistic finial weight hang angle
+      const tanX = endX - ctrlX;
+      const tanY = Math.max(12, endY - ctrlY);
+      const tangentDeg = (Math.atan2(tanX, tanY) * 180) / Math.PI;
+      const totalDeg = Math.max(-24, Math.min(24, -tangentDeg * 0.75 + p.vx * 0.35));
+      knobRef.current.style.transform = `translate3d(${p.cx.toFixed(2)}px, ${endY.toFixed(
+        2
+      )}px, 0) rotate(${totalDeg.toFixed(2)}deg)`;
+    }
+
+    if (lampRef.current) {
+      lampRef.current.style.transform = `rotate(${p.angle.toFixed(3)}deg)`;
+    }
+  }, []);
+
+  const ensurePhysicsLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+
+    let lastTime = performance.now();
+
+    const step = (now: number) => {
+      const dtMs = Math.min(32, Math.max(4, now - lastTime));
+      lastTime = now;
+      const dt = dtMs / 16.6667;
+      const p = physicsRef.current;
+      const reduced = prefersReducedMotion();
+
+      if (reduced && !dragRef.current.active) {
+        p.cx = p.tx;
+        p.cy = p.ty;
+        p.vx = 0;
+        p.vy = 0;
+        p.angle = 0;
+        p.angVel = 0;
+        paintPhysics();
+        rafRef.current = null;
+        return;
+      }
+
+      // Cord spring dynamics (tighter response while user holds knob, natural elastic rebound on release)
+      const isDragging = dragRef.current.active;
+      const kX = isDragging ? 0.38 : 0.19;
+      const kY = isDragging ? 0.44 : 0.24;
+      const damp = isDragging ? 0.62 : 0.84;
+
+      p.vx = (p.vx + (p.tx - p.cx) * kX * dt) * Math.pow(damp, dt);
+      p.vy = (p.vy + (p.ty - p.cy) * kY * dt) * Math.pow(damp, dt);
+
+      // Subtle lateral coupling from lamp pendulum swing into hanging brass finial
+      if (!isDragging) {
+        p.vx -= p.angVel * 0.28 * dt;
+      }
+
+      p.cx += p.vx * dt;
+      p.cy += p.vy * dt;
+
+      // Lamp fixture pendulum spring dynamics
+      const dragTorque = isDragging ? p.cx * 0.011 : 0;
+      const restoring = -0.024 * p.angle + dragTorque;
+      p.angVel = (p.angVel + restoring * dt) * Math.pow(0.952, dt);
+      p.angle += p.angVel * dt;
+
+      paintPhysics();
+
+      const settled =
+        !isDragging &&
+        Math.abs(p.cx - p.tx) < 0.08 &&
+        Math.abs(p.cy - p.ty) < 0.08 &&
+        Math.abs(p.vx) < 0.08 &&
+        Math.abs(p.vy) < 0.08 &&
+        Math.abs(p.angle) < 0.02 &&
+        Math.abs(p.angVel) < 0.02;
+
+      if (settled) {
+        p.cx = p.tx;
+        p.cy = p.ty;
+        p.vx = 0;
+        p.vy = 0;
+        p.angle = 0;
+        p.angVel = 0;
+        paintPhysics();
+        rafRef.current = null;
+        return;
+      }
+
+      rafRef.current = window.requestAnimationFrame(step);
+    };
+
+    rafRef.current = window.requestAnimationFrame(step);
+  }, [paintPhysics, prefersReducedMotion]);
+
+  // Initial resting geometry paint + clean teardown
   useEffect(() => {
+    paintPhysics();
     return () => {
+      if (rafRef.current !== null) {
+        window.cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
       timersRef.current.forEach((id) => window.clearTimeout(id));
       timersRef.current = [];
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         audioCtxRef.current.close().catch(() => {});
       }
     };
-  }, []);
+  }, [paintPhysics]);
 
-  // Generate 18 dust motes inside the light cone (exact formula from original HTML)
+  // Generate 18 dust motes drifting softly inside the light beam
   const dustMotes = useMemo<DustMote[]>(() => {
     const list: DustMote[] = [];
     for (let i = 0; i < 18; i++) {
-      const y = 260 + Math.random() * 420;
-      const half = (y - 218) * 0.36 + 20;
+      const y = 256 + Math.random() * 410;
+      const half = (y - 210) * 0.38 + 24;
       list.push({
         left: 400 + (Math.random() * 2 - 1) * half,
         top: y,
-        duration: 4 + Math.random() * 5,
-        dx: Math.random() * 30 - 15,
-        dy: Math.random() * 40 - 20,
+        size: 1.6 + Math.random() * 1.4,
+        duration: 4.5 + Math.random() * 5,
+        dx: Math.random() * 28 - 14,
+        dy: Math.random() * 36 - 18,
       });
     }
     return list;
@@ -211,7 +379,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     };
   }, [isTouchDevice]);
 
-  // Web Audio synthesizer (exact waveforms, frequencies, durations & volumes)
+  // Web Audio synthesizer
   const getAudioContext = useCallback((): AudioContext | null => {
     try {
       if (!audioCtxRef.current) {
@@ -285,12 +453,18 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     [tone]
   );
 
-  // Bulb & cone flicker
+  // Bulb, inner dome & cone warm incandescent flicker
   const flick = useCallback((frames: number[], duration: number) => {
-    const els = [coneRef.current, ambientRef.current, bulbLitRef.current, rimLitRef.current];
+    const els: (Element | null)[] = [
+      coneRef.current,
+      ambientRef.current,
+      bulbLitRef.current,
+      rimLitRef.current,
+      filamentLitRef.current,
+    ];
     els.forEach((el) => {
-      if (el && typeof el.animate === 'function') {
-        el.animate({ opacity: frames }, { duration });
+      if (el && typeof (el as HTMLElement).animate === 'function') {
+        (el as HTMLElement).animate({ opacity: frames }, { duration });
       }
     });
   }, []);
@@ -311,16 +485,13 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     snd('pull');
     snd(nextOn ? 'on' : 'off');
 
-    if (lampRef.current) {
-      dirRef.current *= -1;
-      lampRef.current.style.setProperty('--lamp-a', `${dirRef.current * 3.4}deg`);
-      lampRef.current.classList.remove('lamp-swing');
-      void lampRef.current.offsetWidth;
-      lampRef.current.classList.add('lamp-swing');
-    }
+    // Add gentle natural pendulum kick from switch pull torque
+    dirRef.current *= -1;
+    physicsRef.current.angVel += dirRef.current * 0.44;
+    ensurePhysicsLoop();
 
     if (nextOn) {
-      flick([0, 0.9, 0.1, 1, 0.25, 0.8, 0.15, 1, 0.6, 1], 1000);
+      flick([0, 0.9, 0.14, 1, 0.28, 0.85, 0.2, 1, 0.65, 1], 980);
       if (!isTouchDevice()) {
         scheduleTimer(() => {
           if (isOnRef.current) {
@@ -332,58 +503,82 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
       document.activeElement.blur();
       stageRef.current?.style.setProperty('--lamp-kb-y', '0px');
     }
-  }, [flick, isTouchDevice, loginOk, scheduleTimer, snd]);
-
-  const setPull = useCallback((p: number) => {
-    if (cordRef.current) {
-      cordRef.current.style.height = `${BASE + p}px`;
-    }
-  }, []);
+  }, [ensurePhysicsLoop, flick, isTouchDevice, loginOk, scheduleTimer, snd]);
 
   const tug = useCallback(() => {
-    if (cordRef.current) {
-      cordRef.current.style.transition = 'height .12s';
-      setPull(34);
-      scheduleTimer(() => {
-        if (cordRef.current) {
-          cordRef.current.style.transition = '';
-          setPull(0);
-        }
-      }, 120);
-    }
-    toggleLamp();
-  }, [scheduleTimer, setPull, toggleLamp]);
+    const p = physicsRef.current;
+    p.tx = 1.5;
+    p.ty = BASE_CORD + 36;
+    p.vy = 6;
+    ensurePhysicsLoop();
 
-  // Pointer drag handlers for pull-cord knob
+    scheduleTimer(() => {
+      if (!dragRef.current.active) {
+        p.tx = 0;
+        p.ty = BASE_CORD;
+        ensurePhysicsLoop();
+      }
+    }, 115);
+
+    toggleLamp();
+  }, [ensurePhysicsLoop, scheduleTimer, toggleLamp]);
+
+  // Pointer drag handlers for pull-cord knob with 2D smooth curved spring
   const handleKnobPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (loginOk) return;
-    dragRef.current = { active: true, y0: e.clientY, pull: 0, moved: 0 };
+    dragRef.current = {
+      active: true,
+      x0: e.clientX,
+      y0: e.clientY,
+      pull: 0,
+      moved: 0,
+      toggled: false,
+    };
     knobRef.current?.setPointerCapture(e.pointerId);
-    if (cordRef.current) cordRef.current.style.transition = 'none';
+    ensurePhysicsLoop();
     e.preventDefault();
   };
 
   const handleKnobPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!dragRef.current.active) return;
-    const p = Math.max(0, Math.min(MAX, (e.clientY - dragRef.current.y0) / scaleRef.current));
-    dragRef.current.pull = p;
-    dragRef.current.moved = Math.max(dragRef.current.moved, p);
-    setPull(p);
+    const scale = scaleRef.current || 1;
+    const rawDx = (e.clientX - dragRef.current.x0) / scale;
+    const rawDy = (e.clientY - dragRef.current.y0) / scale;
+
+    // Soft curve clamp for lateral drag & smooth vertical extension
+    const dx = Math.max(-28, Math.min(28, rawDx * 0.65));
+    const pullY = Math.max(-4, Math.min(MAX_PULL, rawDy));
+
+    dragRef.current.pull = pullY;
+    dragRef.current.moved = Math.max(dragRef.current.moved, Math.hypot(rawDx, rawDy));
+
+    physicsRef.current.tx = dx;
+    physicsRef.current.ty = BASE_CORD + pullY;
+    ensurePhysicsLoop();
+
+    // Mechanical detent click triggers smoothly once pull crosses switch threshold
+    if (!dragRef.current.toggled && pullY >= DETENT_PULL) {
+      dragRef.current.toggled = true;
+      physicsRef.current.vy -= 4.5; // crisp mechanical snap feel
+      toggleLamp();
+    }
   };
 
   const handleKnobRelease = () => {
     if (!dragRef.current.active) return;
     dragRef.current.active = false;
-    const p = dragRef.current.pull;
     const moved = dragRef.current.moved;
+    const alreadyToggled = dragRef.current.toggled;
     dragRef.current.pull = 0;
-    if (moved < 4) {
+
+    if (moved < 6 && !alreadyToggled) {
       tug();
       return;
     }
-    if (cordRef.current) cordRef.current.style.transition = '';
-    setPull(0);
-    if (p > 40) toggleLamp();
+
+    physicsRef.current.tx = 0;
+    physicsRef.current.ty = BASE_CORD;
+    ensurePhysicsLoop();
   };
 
   const handleKnobKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -510,6 +705,8 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                   {
                     left: `${m.left}px`,
                     top: `${m.top}px`,
+                    width: `${m.size}px`,
+                    height: `${m.size}px`,
                     '--lamp-d': `${m.duration}s`,
                     '--lamp-dx': `${m.dx}px`,
                     '--lamp-dy': `${m.dy}px`,
@@ -519,20 +716,314 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
             ))}
           </div>
 
-          {/* Hanging Lamp */}
+          {/* Realistic Hanging Industrial Pendant Lamp */}
           <div className="lamp-fixture" ref={lampRef}>
+            {/* Soft Volumetric Light Beam */}
             <div className="lamp-cone-wrap">
               <div className="lamp-cone" ref={coneRef} />
             </div>
-            <div className="lamp-wire" />
-            <div className="lamp-cap" />
-            <div className="lamp-shade" />
-            <div className="lamp-rim" />
-            <div className="lamp-rim-lit" ref={rimLitRef} />
-            <div className="lamp-bulb" />
+
+            {/* Illuminated Glass Bulb Halo (exact target center for circular bloom transition) */}
             <div className="lamp-bulb-lit" ref={bulbLitRef} />
-            <div className="lamp-cord" ref={cordRef}>
-              <div className="lamp-chain" />
+
+            {/* High-Detail Pendant Fixture SVG: Braided Cord + Turned Brass Collar + Dome Shade + Edison Bulb */}
+            <svg
+              className="lamp-fixture-svg"
+              viewBox="0 0 260 280"
+              width="260"
+              height="280"
+              fill="none"
+              aria-hidden="true"
+            >
+              <defs>
+                {/* Braided fabric cable */}
+                <linearGradient id="lamp-cable-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#090c12" />
+                  <stop offset="35%" stopColor="#2c3442" />
+                  <stop offset="70%" stopColor="#161b24" />
+                  <stop offset="100%" stopColor="#080a0f" />
+                </linearGradient>
+
+                {/* Turned antique brushed brass */}
+                <linearGradient id="lamp-brass-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#463313" />
+                  <stop offset="22%" stopColor="#b99043" />
+                  <stop offset="42%" stopColor="#f3da96" />
+                  <stop offset="68%" stopColor="#997128" />
+                  <stop offset="100%" stopColor="#35250b" />
+                </linearGradient>
+
+                {/* Gunmetal anodized crown collar */}
+                <linearGradient id="lamp-crown-grad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#0a0d12" />
+                  <stop offset="30%" stopColor="#3c4658" />
+                  <stop offset="56%" stopColor="#1c222d" />
+                  <stop offset="100%" stopColor="#080a0f" />
+                </linearGradient>
+
+                {/* Sculpted spun-metal dome exterior */}
+                <linearGradient id="lamp-shade-ext" x1="0.08" y1="0.05" x2="0.95" y2="0.85">
+                  <stop offset="0%" stopColor="#12161f" />
+                  <stop offset="26%" stopColor="#343d4d" />
+                  <stop offset="52%" stopColor="#1a202b" />
+                  <stop offset="82%" stopColor="#0e1218" />
+                  <stop offset="100%" stopColor="#06080c" />
+                </linearGradient>
+
+                {/* Specular sheen along outer dome shoulder */}
+                <linearGradient id="lamp-shade-sheen" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="rgba(255,255,255,0.22)" />
+                  <stop offset="65%" stopColor="rgba(255,255,255,0.04)" />
+                  <stop offset="100%" stopColor="rgba(255,255,255,0)" />
+                </linearGradient>
+
+                {/* Concave dome interior (unlit brushed bronze-slate) */}
+                <radialGradient id="lamp-inner-off" cx="0.5" cy="0.35" r="0.65">
+                  <stop offset="0%" stopColor="#221e1a" />
+                  <stop offset="60%" stopColor="#141314" />
+                  <stop offset="100%" stopColor="#090a0d" />
+                </radialGradient>
+
+                {/* Concave dome interior (lit warm brushed champagne-gold reflection) */}
+                <radialGradient id="lamp-inner-lit" cx="0.5" cy="0.35" r="0.62">
+                  <stop offset="0%" stopColor="#fff9e2" />
+                  <stop offset="32%" stopColor="#ffdf94" />
+                  <stop offset="68%" stopColor="#de9635" stopOpacity="0.85" />
+                  <stop offset="100%" stopColor="#7a4510" stopOpacity="0.4" />
+                </radialGradient>
+
+                {/* Edison glass bulb body */}
+                <radialGradient id="lamp-glass-off" cx="0.4" cy="0.35" r="0.68">
+                  <stop offset="0%" stopColor="rgba(255, 245, 220, 0.20)" />
+                  <stop offset="55%" stopColor="rgba(160, 148, 128, 0.12)" />
+                  <stop offset="92%" stopColor="rgba(45, 42, 36, 0.45)" />
+                  <stop offset="100%" stopColor="rgba(255, 244, 214, 0.28)" />
+                </radialGradient>
+
+                <radialGradient id="lamp-glass-lit" cx="0.5" cy="0.46" r="0.56">
+                  <stop offset="0%" stopColor="#ffffff" />
+                  <stop offset="36%" stopColor="#fff3c8" stopOpacity="0.96" />
+                  <stop offset="72%" stopColor="#ffc762" stopOpacity="0.86" />
+                  <stop offset="100%" stopColor="#ff9b2f" stopOpacity="0.68" />
+                </radialGradient>
+
+                <filter id="lamp-filament-blur" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="2.4" result="blur" />
+                  <feMerge>
+                    <feMergeNode in="blur" />
+                    <feMergeNode in="SourceGraphic" />
+                  </feMerge>
+                </filter>
+              </defs>
+
+              {/* 1. Braided suspension cable */}
+              <rect x="127.7" y="0" width="4.6" height="104" fill="url(#lamp-cable-grad)" />
+              <path
+                d="M128 8 L132 12 M128 18 L132 22 M128 28 L132 32 M128 38 L132 42 M128 48 L132 52 M128 58 L132 62 M128 68 L132 72 M128 78 L132 82 M128 88 L132 92 M128 98 L132 102"
+                stroke="rgba(255,255,255,0.09)"
+                strokeWidth="0.9"
+              />
+
+              {/* 2. Strain-relief bushing & stepped turned-brass socket neck */}
+              <path d="M124 98 H136 L138 106 H122 Z" fill="url(#lamp-crown-grad)" />
+              <rect x="119" y="106" width="22" height="6.5" rx="2" fill="url(#lamp-brass-grad)" />
+              <rect x="116" y="112.5" width="28" height="4" rx="1.5" fill="url(#lamp-brass-grad)" />
+              <path
+                d="M113 116.5 H147 C150 120 153 124 156 127.5 H104 C107 124 110 120 113 116.5 Z"
+                fill="url(#lamp-crown-grad)"
+              />
+
+              {/* 3. Concave interior bowl of the shade (visible from slightly below eye level) */}
+              <ellipse
+                cx="130"
+                cy="209.5"
+                rx="105"
+                ry="13.5"
+                fill="url(#lamp-inner-off)"
+                stroke="#1c222c"
+                strokeWidth="1.2"
+              />
+              {/* Warm champagne-gold interior reflection when switched ON */}
+              <g ref={rimLitRef} className="lamp-rim-lit-svg">
+                <ellipse
+                  cx="130"
+                  cy="209.5"
+                  rx="104"
+                  ry="12.8"
+                  fill="url(#lamp-inner-lit)"
+                />
+                <ellipse
+                  cx="130"
+                  cy="210"
+                  rx="104.5"
+                  ry="13"
+                  stroke="rgba(255, 224, 150, 0.72)"
+                  strokeWidth="1.3"
+                />
+              </g>
+
+              {/* 4. Internal porcelain socket + seamless brass pull-switch eyelet collar inside rim */}
+              <rect x="120" y="196" width="20" height="8" rx="3" fill="#20232a" />
+              <rect x="119" y="201" width="22" height="5" rx="1.5" fill="url(#lamp-brass-grad)" />
+
+              {/* Seamless brass pull-switch nozzle anchored cleanly under the right inner socket flange */}
+              <g>
+                <rect
+                  x="171.5"
+                  y="197"
+                  width="9"
+                  height="7"
+                  rx="2"
+                  fill="url(#lamp-brass-grad)"
+                />
+                <path
+                  d="M172 203.5 H180 L178.4 209 H173.6 Z"
+                  fill="url(#lamp-brass-grad)"
+                />
+                <circle cx="176" cy="209.2" r="2.1" fill="#d9b45e" stroke="#4f3912" strokeWidth="0.6" />
+              </g>
+
+              {/* 5. Edison / ST64 Glass Tear-Drop Bulb */}
+              <g>
+                {/* E27 threaded brass collar */}
+                <rect x="121.5" y="204.5" width="17" height="7" rx="2" fill="url(#lamp-brass-grad)" />
+                <path
+                  d="M122 207 H138 M122 209.5 H138"
+                  stroke="rgba(55,36,8,0.6)"
+                  strokeWidth="0.9"
+                />
+
+                {/* Glass tear-drop envelope (unlit transparent smoky glass) */}
+                <path
+                  d="M122.5 211 C122 217, 111 225, 110 238 C109 253, 118.5 264, 130 264 C141.5 264, 151 253, 150 238 C149 225, 138 217, 137.5 211 Z"
+                  fill="url(#lamp-glass-off)"
+                  stroke="rgba(255, 240, 210, 0.28)"
+                  strokeWidth="1.05"
+                />
+
+                {/* Glass interior pinch stem & support wires (subtle when off) */}
+                <path
+                  d="M128 211 L128.5 224 L131.5 224 L132 211"
+                  stroke="rgba(210, 215, 225, 0.22)"
+                  strokeWidth="1"
+                />
+                <path
+                  d="M128.5 224 L123 231 M131.5 224 L137 231"
+                  stroke="rgba(200, 200, 210, 0.3)"
+                  strokeWidth="0.8"
+                />
+                {/* Unlit tungsten filament hairpin */}
+                <path
+                  d="M123 231 C122 239, 124.5 247, 127.5 247 C129.2 247, 130 241, 130 237 C130 241, 130.8 247, 132.5 247 C135.5 247, 138 239, 137 231"
+                  stroke="rgba(180, 158, 122, 0.45)"
+                  strokeWidth="1.15"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+
+                {/* Lit glass volumetric fill + glowing incandescent tungsten filament */}
+                <g ref={filamentLitRef} className="lamp-bulb-svg-lit">
+                  <path
+                    d="M122.5 211 C122 217, 111 225, 110 238 C109 253, 118.5 264, 130 264 C141.5 264, 151 253, 150 238 C149 225, 138 217, 137.5 211 Z"
+                    fill="url(#lamp-glass-lit)"
+                  />
+                  <path
+                    d="M123 231 C122 239, 124.5 247, 127.5 247 C129.2 247, 130 241, 130 237 C130 241, 130.8 247, 132.5 247 C135.5 247, 138 239, 137 231"
+                    stroke="#ffffff"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    filter="url(#lamp-filament-blur)"
+                  />
+                </g>
+
+                {/* Crisp glass specular curve highlight */}
+                <path
+                  d="M116.5 229 C114 235, 113.5 243, 116.5 250"
+                  stroke="rgba(255, 255, 255, 0.42)"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <circle cx="118.5" cy="224" r="1.1" fill="rgba(255,255,255,0.45)" />
+              </g>
+
+              {/* 6. Sculpted Outer Bell / Dome Shade Shell (layered cleanly over socket & top of rim) */}
+              <path
+                d="M104 127.5 C76 130, 38 156, 25 206 C24.2 208.8, 25.5 211, 28 211 C58 202, 202 202, 232 211 C234.5 211, 235.8 208.8, 235 206 C222 156, 184 130, 156 127.5 Z"
+                fill="url(#lamp-shade-ext)"
+              />
+              {/* Soft curved outer shoulder studio reflection */}
+              <path
+                d="M106 131 C82 136, 52 161, 41 198 C50 197, 58 197, 65 197 C73 163, 94 140, 113 131 Z"
+                fill="url(#lamp-shade-sheen)"
+              />
+              {/* Subtle rolled metallic lower lip border */}
+              <path
+                d="M25.5 208.5 C58 200, 202 200, 234.5 208.5"
+                stroke="rgba(255, 255, 255, 0.14)"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+              <path
+                d="M25.5 209.5 C58 201, 202 201, 234.5 209.5"
+                className="lamp-shade-lip-warm"
+                stroke="rgba(255, 212, 132, 0.48)"
+                strokeWidth="1.3"
+                strokeLinecap="round"
+              />
+            </svg>
+
+            {/* Seamless Articulated Pull-Chain & Turned-Brass Finial anchored directly at internal nozzle (dx: +46px, y: 209px) */}
+            <div className="lamp-cord-anchor">
+              <svg
+                className="lamp-chain-svg"
+                viewBox="0 0 140 260"
+                width="140"
+                height="260"
+                aria-hidden="true"
+              >
+                <defs>
+                  <radialGradient id="lamp-bead-grad" cx="0.34" cy="0.3" r="0.68">
+                    <stop offset="0%" stopColor="#fff0be" />
+                    <stop offset="45%" stopColor="#d1a64a" />
+                    <stop offset="100%" stopColor="#4f3910" />
+                  </radialGradient>
+                </defs>
+                {/* Thin inner tensile brass/bronze wire */}
+                <path
+                  ref={chainWireRef}
+                  d={`M 70 0 Q 70 ${(BASE_CORD * 0.56).toFixed(1)} 70 ${BASE_CORD}`}
+                  stroke="#82652a"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  fill="none"
+                />
+                {/* Spherical metallic ball-chain beads */}
+                {Array.from({ length: BEAD_COUNT }).map((_, i) => (
+                  <circle
+                    key={i}
+                    ref={(el) => {
+                      beadRefs.current[i] = el;
+                    }}
+                    cx="70"
+                    cy={(((i + 0.8) / (BEAD_COUNT + 0.8)) * BASE_CORD).toFixed(2)}
+                    r="2.05"
+                    fill="url(#lamp-bead-grad)"
+                  />
+                ))}
+                {/* Jump ring connecting chain to brass finial cap */}
+                <circle
+                  ref={ferruleRef}
+                  cx="70"
+                  cy={BASE_CORD}
+                  r="2.8"
+                  fill="none"
+                  stroke="#dfbc6c"
+                  strokeWidth="1.35"
+                />
+              </svg>
+
+              {/* Contoured Turned-Brass + Dark Walnut Acorn Pull Knob */}
               <div
                 className="lamp-knob"
                 ref={knobRef}
@@ -544,7 +1035,44 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 onPointerUp={handleKnobRelease}
                 onPointerCancel={handleKnobRelease}
                 onKeyDown={handleKnobKeyDown}
-              />
+              >
+                <svg viewBox="0 0 22 36" width="20" height="33" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="lamp-knob-brass" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#5a4014" />
+                      <stop offset="28%" stopColor="#f5da90" />
+                      <stop offset="58%" stopColor="#bc8e34" />
+                      <stop offset="100%" stopColor="#3c2a0b" />
+                    </linearGradient>
+                    <linearGradient id="lamp-knob-wood" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stopColor="#26160c" />
+                      <stop offset="32%" stopColor="#734525" />
+                      <stop offset="68%" stopColor="#4c2c16" />
+                      <stop offset="100%" stopColor="#1b0f07" />
+                    </linearGradient>
+                  </defs>
+                  {/* Top ferrule eyelet */}
+                  <circle cx="11" cy="3" r="2.2" fill="url(#lamp-knob-brass)" />
+                  {/* Stepped brass collar */}
+                  <path d="M6.5 6.5 C6.5 4.8, 15.5 4.8, 15.5 6.5 L16.8 11 H5.2 Z" fill="url(#lamp-knob-brass)" />
+                  <rect x="4.5" y="10.8" width="13" height="2.4" rx="1.2" fill="url(#lamp-knob-brass)" />
+                  {/* Turned warm walnut acorn belly */}
+                  <path
+                    d="M5 13 C3.8 19.5, 4.5 26, 8.6 30.2 C9.8 31.4, 12.2 31.4, 13.4 30.2 C17.5 26, 18.2 19.5, 17 13 Z"
+                    fill="url(#lamp-knob-wood)"
+                  />
+                  {/* Bottom brass tip bead */}
+                  <circle cx="11" cy="31.8" r="2.2" fill="url(#lamp-knob-brass)" />
+                  {/* Soft specular highlight */}
+                  <path
+                    d="M7.6 15.2 C7.1 20, 7.5 24, 9.2 27"
+                    stroke="rgba(255, 232, 188, 0.28)"
+                    strokeWidth="1.15"
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                </svg>
+              </div>
             </div>
           </div>
 

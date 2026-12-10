@@ -9,6 +9,10 @@ export interface Translations {
     overviewDesc: string;
     orders: string;
     ordersDesc: string;
+    registration: string;
+    registrationDesc: string;
+    fuel: string;
+    fuelDesc: string;
     vehicles: string;
     vehiclesDesc: string;
     po: string;
@@ -17,6 +21,8 @@ export interface Translations {
     settingsDesc: string;
     mobileOverview: string;
     mobileOrders: string;
+    mobileRegistration: string;
+    mobileFuel: string;
     mobileVehicles: string;
     mobilePo: string;
     mobileSettings: string;
@@ -323,9 +329,7 @@ export interface Translations {
     resetDefault: string;
     blocks: {
       kpi_summary: { label: string; desc: string };
-      monthly_status: { label: string; desc: string };
       fuel_overview: { label: string; desc: string };
-      alerts: { label: string; desc: string };
       charts: { label: string; desc: string };
       orders_table: { label: string; desc: string };
     };
@@ -626,16 +630,22 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
     nav: {
       overview: 'Tổng quan',
       overviewDesc: 'Dashboard điều hành',
-      orders: 'Phiếu bảo dưỡng',
-      ordersDesc: 'Quản lý danh sách phiếu',
-      vehicles: 'Đội xe & Hồ sơ',
+      orders: 'Thông Tin Bảo Dưỡng',
+      ordersDesc: 'Trạng thái tháng & lịch sử sửa chữa',
+      registration: 'Đăng Kiểm',
+      registrationDesc: 'Cảnh báo khẩn & hạn đăng kiểm đội xe',
+      fuel: 'Định Mức Tiêu Thụ',
+      fuelDesc: 'Nhập km đầu-cuối, lít & chi phí nhiên liệu',
+      vehicles: 'Đội Xe & Hồ Sơ',
       vehiclesDesc: 'Theo dõi xe, đăng kiểm & lịch',
       po: 'Theo dõi PO',
       poDesc: 'Đối soát PO theo hạng mục',
-      settings: 'Cài đặt & Nhật ký',
+      settings: 'Cài Đặt & Nhật Ký',
       settingsDesc: 'Sao lưu, Excel & lịch sử',
       mobileOverview: 'Tổng quan',
-      mobileOrders: 'Phiếu',
+      mobileOrders: 'Bảo dưỡng',
+      mobileRegistration: 'Đăng kiểm',
+      mobileFuel: 'Định mức',
       mobileVehicles: 'Đội xe',
       mobilePo: 'PO',
       mobileSettings: 'Cài đặt',
@@ -944,9 +954,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       resetDefault: 'Mặc định',
       blocks: {
         kpi_summary: { label: 'Thẻ KPI Tổng quan', desc: '4 chỉ số chi phí, tiến độ, phiếu/PO & đăng kiểm' },
-        monthly_status: { label: 'Thông tin dữ liệu trong tháng', desc: 'Thẻ trạng thái từng xe, đăng kiểm & chi phí' },
-        fuel_overview: { label: 'Định mức nhiên liệu & km', desc: 'Bảng nhập liệu & biểu đồ định mức L/100km' },
-        alerts: { label: 'Góc Cảnh Báo Khẩn', desc: 'Xe quá hạn / sắp hết hạn đăng kiểm (≤ 30 ngày)' },
+        fuel_overview: { label: 'Định mức nhiên liệu & Tăng đột biến', desc: 'KPI nhiên liệu, xe tăng định mức đột biến & biểu đồ so sánh' },
         charts: { label: 'Hệ thống Biểu đồ phân tích', desc: 'Biểu đồ ngày, 6 tháng, hạng mục, xe & PO' },
         orders_table: { label: 'Bảng Chi tiết phiếu bảo dưỡng', desc: 'Danh sách chi tiết từng phiếu & hạng mục' },
       },
@@ -1247,8 +1255,12 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
     nav: {
       overview: 'ภาพรวม',
       overviewDesc: 'แดชบอร์ดบริหารกองรถ',
-      orders: 'ใบแจ้งซ่อมบำรุง',
-      ordersDesc: 'จัดการรายการใบซ่อมทั้งหมด',
+      orders: 'ข้อมูลการบำรุงรักษา',
+      ordersDesc: 'สถานะประจำเดือนและประวัติการซ่อมบำรุงรายคัน',
+      registration: 'ตรวจสภาพรถ',
+      registrationDesc: 'ศูนย์แจ้งเตือนเร่งด่วนและกำหนดการตรวจสภาพรถ',
+      fuel: 'อัตราสิ้นเปลือง',
+      fuelDesc: 'กรอกเลขไมล์ ปริมาณน้ำมัน และค่าน้ำมันรายคัน',
       vehicles: 'กองรถและทะเบียน',
       vehiclesDesc: 'ติดตามรถ ตรวจสภาพ และรอบซ่อม',
       po: 'ติดตาม PO',
@@ -1256,7 +1268,9 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       settings: 'ตั้งค่าและบันทึกประวัติ',
       settingsDesc: 'สำรองข้อมูล Excel และประวัติการใช้งาน',
       mobileOverview: 'ภาพรวม',
-      mobileOrders: 'ใบซ่อม',
+      mobileOrders: 'บำรุงรักษา',
+      mobileRegistration: 'ตรวจสภาพ',
+      mobileFuel: 'น้ำมัน',
       mobileVehicles: 'กองรถ',
       mobilePo: 'PO',
       mobileSettings: 'ตั้งค่า',
@@ -1565,9 +1579,7 @@ export const TRANSLATIONS: Record<AppLang, Translations> = {
       resetDefault: 'ค่าเริ่มต้น',
       blocks: {
         kpi_summary: { label: 'การ์ดสรุป KPI ภาพรวม', desc: 'ตัวชี้วัดค่าใช้จ่าย ความคืบหน้า ใบซ่อม/PO และตรวจสภาพรถ' },
-        monthly_status: { label: 'ข้อมูลสถานะประจำเดือน', desc: 'การ์ดสถานะรายคัน วันตรวจสภาพ และค่าใช้จ่าย' },
-        fuel_overview: { label: 'อัตราสิ้นเปลืองน้ำมันและเลขไมล์', desc: 'ตารางกรอกข้อมูลและกราฟอัตราสิ้นเปลือง ลิตร/100 กม.' },
-        alerts: { label: 'ศูนย์แจ้งเตือนเร่งด่วน', desc: 'รถที่เกินกำหนดหรือใกล้ครบกำหนดตรวจสภาพ (≤ 30 วัน)' },
+        fuel_overview: { label: 'อัตราสิ้นเปลืองน้ำมันและรถพุ่งสูงผิดปกติ', desc: 'KPI ค่าน้ำมัน รายการรถสิ้นเปลืองผิดปกติ และกราฟเปรียบเทียบ' },
         charts: { label: 'ระบบกราฟวิเคราะห์ข้อมูล', desc: 'กราฟรายวัน 6 เดือน หมวดหมู่ รายคัน และติดตาม PO' },
         orders_table: { label: 'ตารางรายละเอียดใบแจ้งซ่อม', desc: 'รายการใบแจ้งซ่อมและรายการย่อยทั้งหมด' },
       },

@@ -30,9 +30,7 @@ const VEH_META_MARKER = '\n[VEH_META:';
 
 const DEFAULT_DASHBOARD_BLOCK_ORDER: DashboardBlockId[] = [
   'kpi_summary',
-  'monthly_status',
   'fuel_overview',
-  'alerts',
   'charts',
   'orders_table',
 ];

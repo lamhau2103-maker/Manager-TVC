@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Calendar,
+  CalendarCheck2,
   CheckCircle2,
   ClipboardList,
   FileSpreadsheet,
+  Fuel,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -64,7 +66,8 @@ import { GlobalFilterBar } from './components/GlobalFilterBar';
 import { KpiSummaryRow } from './components/KpiSummaryRow';
 import { ComparisonOverview } from './components/ComparisonOverview';
 import { FuelConsumptionSection } from './components/FuelConsumptionSection';
-import { PriorityAlertsPanel } from './components/PriorityAlertsPanel';
+import { VehicleMaintenanceHistoryTable } from './components/VehicleMaintenanceHistoryTable';
+import { RegistrationTabView } from './components/RegistrationTabView';
 import { DashboardCharts } from './components/DashboardCharts';
 import { OrdersTable } from './components/OrdersTable';
 import { VehiclesView } from './components/VehiclesView';
@@ -100,7 +103,15 @@ function createDefaultFilters(): GlobalFilters {
 const COMPANY_LOGO_SRC =
   '/assets/aistudio/23-logo-thai-viet-corporation-removebg-preview__1__370dbc13.png';
 
-const VALID_APP_PAGES: AppPage[] = ['dashboard', 'orders', 'vehicles', 'po', 'settings'];
+const VALID_APP_PAGES: AppPage[] = [
+  'dashboard',
+  'orders',
+  'registration',
+  'fuel',
+  'vehicles',
+  'po',
+  'settings',
+];
 
 function resolveInitialPageFromUrl(isAdmin: boolean): AppPage {
   const defaultPage: AppPage = isAdmin ? 'dashboard' : 'orders';
@@ -146,6 +157,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     () => [
       { id: 'dashboard', label: t.nav.overview, shortLabel: t.nav.mobileOverview, icon: LayoutDashboard },
       { id: 'orders', label: t.nav.orders, shortLabel: t.nav.mobileOrders, icon: ClipboardList },
+      { id: 'registration', label: t.nav.registration, shortLabel: t.nav.mobileRegistration, icon: CalendarCheck2 },
+      { id: 'fuel', label: t.nav.fuel, shortLabel: t.nav.mobileFuel, icon: Fuel },
       { id: 'vehicles', label: t.nav.vehicles, shortLabel: t.nav.mobileVehicles, icon: Truck },
       { id: 'po', label: t.nav.po, shortLabel: t.nav.mobilePo, icon: Receipt },
       { id: 'settings', label: t.nav.settings, shortLabel: t.nav.mobileSettings, icon: Settings },
@@ -426,13 +439,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   const dashboardBlockLabels = useMemo<Record<DashboardBlockId, string>>(
     () => ({
       kpi_summary: t.displayCustomize.blocks.kpi_summary.label,
-      monthly_status: monthlyStatusTitle,
       fuel_overview: t.displayCustomize.blocks.fuel_overview.label,
-      alerts: t.displayCustomize.blocks.alerts.label,
       charts: t.displayCustomize.blocks.charts.label,
       orders_table: t.displayCustomize.blocks.orders_table.label,
     }),
-    [monthlyStatusTitle, t]
+    [t]
   );
 
   const currentMonthFiltered = useMemo(
@@ -707,7 +718,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     currentFiltered.orders.length === 0;
 
   return (
-    <div className="min-h-dvh flex bg-transparent text-slate-900 relative overflow-x-hidden w-full">
+    <div className="min-h-dvh flex bg-transparent text-slate-900 relative overflow-x-clip w-full">
       {/* Atmospheric Ambient Refraction Layer */}
       <div className="glass-backdrop no-print" aria-hidden="true">
         <div className="glass-orb glass-orb-sapphire" />
@@ -715,12 +726,12 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         <div className="glass-orb glass-orb-teal" />
       </div>
 
-      {/* Tablet Collapsed Icon-Only Rail (768px - 1023px) — Deep Navy Glass */}
+      {/* Tablet Collapsed Icon-Only Rail (768px - 1023px) — Fixed Deep Navy Glass */}
       <aside
         aria-label={lang === 'th' ? 'แถบนำทางแบบย่อ' : 'Thanh điều hướng thu gọn'}
-        className="hidden md:flex lg:hidden flex-col w-[76px] shrink-0 glass-sidebar text-slate-200 no-print relative z-20"
+        className="hidden md:flex lg:hidden flex-col w-[76px] fixed inset-y-0 left-0 glass-sidebar text-slate-200 no-print z-30"
       >
-        <div className="sticky top-0 h-[100dvh] py-4 px-2.5 flex flex-col items-center justify-between">
+        <div className="h-full py-4 px-2.5 flex flex-col items-center justify-between overflow-y-auto">
           <div className="flex flex-col items-center gap-3 w-full">
             <div
               className="w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-lg shadow-blue-950/40 ring-1 ring-white/40 shrink-0 overflow-hidden"
@@ -753,7 +764,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 const Icon = item.icon;
                 const active = activePage === item.id;
                 const badgeCount =
-                  isAdmin && item.id === 'vehicles' && urgentVehicleAlertCount > 0
+                  isAdmin && item.id === 'registration' && urgentVehicleAlertCount > 0
                     ? urgentVehicleAlertCount
                     : item.id === 'po' && currentMetrics.missingPoItemCount > 0
                     ? currentMetrics.missingPoItemCount
@@ -811,9 +822,9 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         </div>
       </aside>
 
-      {/* Desktop Sidebar (Laptop & Large Desktop >= 1024px) — Deep Navy Glass */}
-      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 glass-sidebar text-slate-200 no-print relative z-20">
-        <div className="sticky top-0 h-[100dvh] p-4 flex flex-col justify-between overflow-y-auto">
+      {/* Desktop Sidebar (Laptop & Large Desktop >= 1024px) — Fixed Deep Navy Glass */}
+      <aside className="hidden lg:flex lg:flex-col w-64 fixed inset-y-0 left-0 glass-sidebar text-slate-200 no-print z-30">
+        <div className="h-full p-4 flex flex-col justify-between overflow-y-auto">
           <div className="space-y-6">
             {/* Brand Emblem & System Title */}
             <div className="px-1 pt-1 flex items-center gap-3">
@@ -898,7 +909,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                       <Icon className="w-4 h-4 shrink-0" />
                       <span className="truncate">{item.label}</span>
                     </span>
-                    {isAdmin && item.id === 'vehicles' && urgentVehicleAlertCount > 0 && (
+                    {isAdmin && item.id === 'registration' && urgentVehicleAlertCount > 0 && (
                       <span
                         className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
                           active
@@ -1064,7 +1075,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                           <Icon className="w-4.5 h-4.5 shrink-0" />
                           <span>{item.label}</span>
                         </span>
-                        {isAdmin && item.id === 'vehicles' && urgentVehicleAlertCount > 0 && (
+                        {isAdmin && item.id === 'registration' && urgentVehicleAlertCount > 0 && (
                           <span
                             className={`font-mono text-[11px] font-bold px-1.5 py-0.5 rounded-md shrink-0 ${
                               active
@@ -1123,8 +1134,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         )}
       </AnimatePresence>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 w-full flex flex-col relative z-10">
+      {/* Main Content Area — padded on md/lg to clear fixed left navigation column */}
+      <div className="flex-1 min-w-0 w-full flex flex-col relative z-10 md:pl-[76px] lg:pl-64 print:pl-0">
         {/* Top Bar: Sticky Frosted Glass Header */}
         <header className="sticky top-0 z-30 glass-panel-strong border-x-0! border-t-0! border-b border-white/80! px-3 sm:px-5 md:px-6 pt-3 md:py-3.5 pb-2.5 space-y-2.5 md:space-y-0 no-print safe-top w-full min-w-0">
           {/* Mobile Compact Top Row (< 768px) */}
@@ -1147,8 +1158,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-950 leading-tight truncate">
-                  {activePage === 'dashboard' && (lang === 'th' ? 'รายงานกองรถ' : 'BÁO CÁO ĐỘI XE')}
+                  {activePage === 'dashboard' && (lang === 'th' ? 'กราฟสรุปภาพรวม' : 'BIỂU ĐỒ TỔNG QUAN')}
                   {activePage === 'orders' && t.nav.orders}
+                  {activePage === 'registration' && t.nav.registration}
+                  {activePage === 'fuel' && t.nav.fuel}
                   {activePage === 'vehicles' &&
                     (selectedVehicleId
                       ? lang === 'th'
@@ -1340,9 +1353,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <h1 className="fluid-page-title font-extrabold tracking-tight text-slate-950 break-words leading-snug min-w-0">
                 {activePage === 'dashboard' &&
                   (lang === 'th'
-                    ? 'รายงานการบำรุงรักษากองรถ'
-                    : 'BÁO CÁO BẢO DƯỠNG ĐỘI XE')}
+                    ? 'กราฟสรุปภาพรวม'
+                    : 'BIỂU ĐỒ TỔNG QUAN')}
                 {activePage === 'orders' && t.nav.orders}
+                {activePage === 'registration' && t.nav.registration}
+                {activePage === 'fuel' && t.nav.fuel}
                 {activePage === 'vehicles' &&
                   (selectedVehicleId
                     ? lang === 'th'
@@ -1540,7 +1555,6 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   ) : (
                     /* Dynamic Overview Blocks (ordered by store.dashboardBlockOrder, cleanly hidden if toggled off) */
                     store.dashboardBlockOrder.map((blockId) => {
-                      if (!isAdmin && blockId === 'alerts') return null;
                       if (isBlockHidden(blockId)) return null;
 
                       let content: React.ReactNode = null;
@@ -1556,25 +1570,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             liveTodayISO={liveDateKey}
                             isLoading={false}
                             onFilterByMissingPo={() => updateFilters({ poNumber: '__MISSING__' })}
-                            onOpenVehiclesTab={() => navigateToPage('vehicles')}
-                          />
-                        );
-                      } else if (blockId === 'monthly_status') {
-                        content = (
-                          <ComparisonOverview
-                            title={monthlyStatusTitle}
-                            periodLabel={formatMonthLabel(currentYearMonth, lang)}
-                            prevLabel={formatMonthLabel(prevCalendarMonth, lang)}
-                            vehicleStatuses={vehicleStatuses}
-                            liveTodayISO={liveDateKey}
-                            activePlateKey={filters.plateKey}
-                            onOpenVehicle={openVehicleProfile}
-                            onOpenVehicleDrawer={(v) => setDrawerVehicleId(v.id)}
-                            onToggleCrossFilterPlate={handleToggleCrossFilterPlate}
-                            canCreateOrder={!demoMode}
-                            onOpenNewOrderForVehicle={
-                              !demoMode ? (vid) => openNewOrder(vid) : undefined
-                            }
+                            onOpenVehiclesTab={() => navigateToPage('registration')}
                           />
                         );
                       } else if (blockId === 'fuel_overview') {
@@ -1587,6 +1583,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                               vehicleType: filters.vehicleType,
                               department: filters.department,
                             }}
+                            mode="overview"
                             demoMode={demoMode}
                             onChangeMonth={(nextMonth) => {
                               const range = getMonthDateRange(nextMonth);
@@ -1597,20 +1594,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                                 customEndDate: range.end,
                               });
                             }}
+                            onOpenFuelEntryTab={() => navigateToPage('fuel')}
                             onSaveFuelRecord={store.saveFuelMonthlyRecord}
                             onOpenVehicle={openVehicleProfile}
                             onNotify={showToast}
-                          />
-                        );
-                      } else if (blockId === 'alerts') {
-                        content = (
-                          <PriorityAlertsPanel
-                            alerts={alerts}
-                            onOpenVehicle={openVehicleProfile}
-                            onApplyFilter={(patch) => updateFilters(patch)}
-                            onOpenNewOrderForVehicle={
-                              !demoMode ? (vid) => openNewOrder(vid) : undefined
-                            }
                           />
                         );
                       } else if (blockId === 'charts') {
@@ -1682,6 +1669,54 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
               {activePage === 'orders' && (
                 <div className="space-y-4">
+                  {/* Moved from Overview: Monthly Maintenance Status per Vehicle */}
+                  <ComparisonOverview
+                    title={monthlyStatusTitle}
+                    periodLabel={formatMonthLabel(currentYearMonth, lang)}
+                    prevLabel={formatMonthLabel(prevCalendarMonth, lang)}
+                    vehicleStatuses={vehicleStatuses}
+                    liveTodayISO={liveDateKey}
+                    activePlateKey={filters.plateKey}
+                    onOpenVehicle={openVehicleProfile}
+                    onOpenVehicleDrawer={(v) => setDrawerVehicleId(v.id)}
+                    onToggleCrossFilterPlate={handleToggleCrossFilterPlate}
+                    canCreateOrder={!demoMode}
+                    onOpenNewOrderForVehicle={
+                      !demoMode ? (vid) => openNewOrder(vid) : undefined
+                    }
+                  />
+
+                  {/* New Visual Per-Vehicle Repair & Replacement History Table */}
+                  <VehicleMaintenanceHistoryTable
+                    vehicles={activeDataset.vehicles}
+                    allOrders={
+                      filterEnrichedOrders(
+                        activeDataset.vehicles,
+                        activeDataset.orders,
+                        activeDataset.items,
+                        { ...filters, plateKey: '' },
+                        undefined,
+                        true
+                      ).orders
+                    }
+                    periodOrders={
+                      filterEnrichedOrders(
+                        activeDataset.vehicles,
+                        activeDataset.orders,
+                        activeDataset.items,
+                        { ...filters, plateKey: '' },
+                        currentRange,
+                        false
+                      ).orders
+                    }
+                    periodLabel={currentRange.label}
+                    activePlateKey={filters.plateKey}
+                    canModifyOrders={isAdmin && !demoMode}
+                    onSelectPlateFilter={(plate) => updateFilters({ plateKey: plate })}
+                    onOpenVehicle={openVehicleProfile}
+                    onEditOrder={openEditOrder}
+                  />
+
                   <div className="flex flex-wrap items-center justify-between gap-2 no-print">
                     <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl glass-segment">
                       <button
@@ -1764,6 +1799,56 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                     onClearAllCrossFilters={resetAllFilters}
                   />
                 </div>
+              )}
+
+              {activePage === 'registration' && (
+                <RegistrationTabView
+                  alerts={alerts}
+                  vehicles={activeDataset.vehicles}
+                  liveTodayISO={liveDateKey}
+                  isAdmin={isAdmin}
+                  demoMode={demoMode}
+                  onOpenVehicle={openVehicleProfile}
+                  onApplyFilter={(patch) => updateFilters(patch)}
+                  onOpenNewOrderForVehicle={!demoMode ? (vid) => openNewOrder(vid) : undefined}
+                  onUpdateRegistrationDate={(vehicleId, nextDate) => {
+                    if (!isAdmin || demoMode) return;
+                    const res = store.updateVehicle(vehicleId, {
+                      registration_due_date: nextDate,
+                    });
+                    if (res.ok) {
+                      const plateStr =
+                        store.vehicles.find((x) => x.id === vehicleId)?.plate || '';
+                      showToast(fmt(t.toasts.vehicleUpdated, { plate: plateStr }));
+                    }
+                  }}
+                />
+              )}
+
+              {activePage === 'fuel' && (
+                <FuelConsumptionSection
+                  vehicles={activeDataset.vehicles}
+                  selectedMonth={filters.selectedMonth || currentYearMonth}
+                  filters={{
+                    plateKey: filters.plateKey,
+                    vehicleType: filters.vehicleType,
+                    department: filters.department,
+                  }}
+                  mode="entry"
+                  demoMode={demoMode}
+                  onChangeMonth={(nextMonth) => {
+                    const range = getMonthDateRange(nextMonth);
+                    updateFilters({
+                      periodPreset: 'month',
+                      selectedMonth: nextMonth,
+                      customStartDate: range.start,
+                      customEndDate: range.end,
+                    });
+                  }}
+                  onSaveFuelRecord={store.saveFuelMonthlyRecord}
+                  onOpenVehicle={openVehicleProfile}
+                  onNotify={showToast}
+                />
               )}
 
               {activePage === 'vehicles' && (
@@ -1870,17 +1955,12 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         aria-label={t.nav.menuSection}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel-strong border-x-0! border-b-0! border-t border-white/85! px-1.5 pt-1 safe-bottom no-print shadow-[0_-8px_28px_-10px_rgba(15,23,42,0.18)]"
       >
-        <div
-          className="grid gap-1.5 items-stretch py-1"
-          style={{
-            gridTemplateColumns: `repeat(${Math.max(1, visibleNavItems.length)}, minmax(0, 1fr))`,
-          }}
-        >
+        <div className="grid grid-flow-col auto-cols-[minmax(68px,1fr)] overflow-x-auto scroll-snap-x gap-1.5 items-stretch py-1">
           {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = activePage === item.id;
             const badgeCount =
-              isAdmin && item.id === 'vehicles' && urgentVehicleAlertCount > 0
+              isAdmin && item.id === 'registration' && urgentVehicleAlertCount > 0
                 ? urgentVehicleAlertCount
                 : item.id === 'po' && currentMetrics.missingPoItemCount > 0
                 ? currentMetrics.missingPoItemCount

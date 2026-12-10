@@ -6,7 +6,7 @@
   inset: 0;
   height: 100dvh;
   z-index: 90;
-  background: radial-gradient(ellipse 80% 60% at 50% 0, #0c1424, #04060a 70%);
+  background: radial-gradient(ellipse 85% 65% at 50% 0, #0d1628, #04060b 72%);
   user-select: none;
   overflow: hidden;
   touch-action: manipulation;
@@ -34,13 +34,13 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    ellipse 55% 78% at 50% 22%,
-    rgba(255, 196, 100, 0.22),
-    rgba(255, 160, 60, 0.06) 60%,
+    ellipse 64% 76% at 50% 24%,
+    rgba(255, 206, 120, 0.24),
+    rgba(255, 165, 68, 0.08) 54%,
     transparent 82%
   );
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .lamp-scene.lamp-on .lamp-ambient {
@@ -58,7 +58,7 @@
   transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ===== ĐÈN ===== */
+/* ===== PENDANT LAMP FIXTURE ===== */
 .lamp-fixture {
   position: absolute;
   left: 400px;
@@ -66,195 +66,164 @@
   width: 0;
   height: 0;
   transform-origin: 0 0;
+  will-change: transform;
   z-index: 10;
 }
 
-.lamp-fixture.lamp-swing {
-  animation: lamp-swing 2.8s ease-in-out;
-}
-
-@keyframes lamp-swing {
-  0% {
-    transform: rotate(0);
-  }
-  10% {
-    transform: rotate(var(--lamp-a));
-  }
-  30% {
-    transform: rotate(calc(var(--lamp-a) * -0.72));
-  }
-  50% {
-    transform: rotate(calc(var(--lamp-a) * 0.48));
-  }
-  68% {
-    transform: rotate(calc(var(--lamp-a) * -0.28));
-  }
-  84% {
-    transform: rotate(calc(var(--lamp-a) * 0.12));
-  }
-  100% {
-    transform: rotate(0);
-  }
-}
-
-.lamp-wire {
+.lamp-fixture-svg {
   position: absolute;
-  left: -1px;
+  left: -130px;
   top: 0;
-  width: 2px;
-  height: 122px;
-  background: linear-gradient(#0a0c10, #2b313c);
+  width: 260px;
+  height: 280px;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.65));
+  z-index: 2;
 }
 
-.lamp-cap {
-  position: absolute;
-  left: -16px;
-  top: 114px;
-  width: 32px;
-  height: 14px;
-  border-radius: 4px 4px 2px 2px;
-  background: linear-gradient(90deg, #14181f, #4a5262 45%, #12151b);
-}
-
-.lamp-shade {
-  position: absolute;
-  left: -104px;
-  top: 124px;
-  width: 208px;
-  height: 92px;
-  border-radius: 104px 104px 8px 8px / 92px 92px 8px 8px;
-  background: linear-gradient(90deg, #0d1015, #3a4250 28%, #1b2028 55%, #090b0f);
-  box-shadow: 0 6px 18px #000, inset 0 -8px 12px rgba(0, 0, 0, 0.5);
-}
-
-.lamp-shade::before {
-  content: '';
-  position: absolute;
-  left: 18%;
-  top: 10%;
-  width: 14%;
-  height: 68%;
-  border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent);
-  filter: blur(3px);
-}
-
-.lamp-rim,
-.lamp-rim-lit {
-  position: absolute;
-  left: -104px;
-  top: 206px;
-  width: 208px;
-  height: 20px;
-  border-radius: 50%;
-}
-
-.lamp-rim {
-  background: #07090c;
-  border: 1px solid #1e242d;
-}
-
-.lamp-rim-lit {
-  background: radial-gradient(ellipse, #fff6d8, #ffd98a 45%, rgba(255, 180, 70, 0.3) 80%);
-  box-shadow: 0 0 40px 14px rgba(255, 190, 90, 0.5);
+.lamp-rim-lit-svg,
+.lamp-bulb-svg-lit,
+.lamp-shade-lip-warm {
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.28s ease;
 }
 
-.lamp-bulb,
+.lamp-scene.lamp-on .lamp-rim-lit-svg,
+.lamp-scene.lamp-on .lamp-bulb-svg-lit,
+.lamp-scene.lamp-on .lamp-shade-lip-warm {
+  opacity: 1;
+}
+
+/* Soft Volumetric Bulb Halo (centered over exact ST64 bulb glass at x=0, y=238) */
 .lamp-bulb-lit {
   position: absolute;
-  left: -22px;
-  top: 210px;
-  width: 44px;
-  height: 44px;
+  left: -26px;
+  top: 212px;
+  width: 52px;
+  height: 54px;
   border-radius: 50%;
-}
-
-.lamp-bulb {
-  background: radial-gradient(circle at 35% 30%, #4a463c, #1a1813);
-}
-
-.lamp-bulb-lit {
-  background: radial-gradient(circle at 40% 35%, #fff, #fff0bf 40%, #ffc766);
-  box-shadow: 0 0 30px 12px rgba(255, 200, 100, 0.7), 0 0 90px 40px rgba(255, 170, 60, 0.35);
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 50% 48%,
+    rgba(255, 250, 232, 0.92),
+    rgba(255, 224, 152, 0.6) 44%,
+    rgba(255, 178, 72, 0.16) 76%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 36px 14px rgba(255, 212, 124, 0.62),
+    0 0 110px 48px rgba(255, 176, 68, 0.34);
   opacity: 0;
-  transition: opacity 0.15s, box-shadow 0.35s ease;
+  transition: opacity 0.26s ease, box-shadow 0.45s ease;
+  z-index: 1;
 }
 
-.lamp-scene.lamp-on .lamp-rim-lit,
-.lamp-scene.lamp-on .lamp-bulb-lit,
-.lamp-scene.lamp-on .lamp-cone {
+.lamp-scene.lamp-on .lamp-bulb-lit {
   opacity: 1;
 }
 
 .lamp-scene.lamp-blooming .lamp-bulb-lit {
-  box-shadow: 0 0 80px 45px rgba(255, 232, 165, 0.98), 0 0 220px 120px rgba(255, 210, 120, 0.85);
+  box-shadow:
+    0 0 90px 50px rgba(255, 236, 175, 0.98),
+    0 0 240px 130px rgba(255, 214, 128, 0.88);
 }
 
+/* Feathered Soft Volumetric Light Cone */
 .lamp-cone-wrap {
   position: absolute;
-  left: -380px;
-  top: 222px;
-  width: 760px;
+  left: -400px;
+  top: 204px;
+  width: 800px;
   height: 700px;
-  filter: blur(7px);
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.72) 40%,
+    rgba(0, 0, 0, 0.24) 76%,
+    transparent 98%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.72) 40%,
+    rgba(0, 0, 0, 0.24) 76%,
+    transparent 98%
+  );
 }
 
 .lamp-cone {
   width: 100%;
   height: 100%;
-  clip-path: polygon(39% 0, 61% 0, 100% 100%, 0 100%);
-  background: linear-gradient(
-    180deg,
-    rgba(255, 224, 150, 0.45),
-    rgba(255, 206, 120, 0.15) 55%,
-    rgba(255, 190, 100, 0.04)
-  );
+  background:
+    radial-gradient(
+      ellipse 34% 78% at 50% 4%,
+      rgba(255, 232, 170, 0.34),
+      rgba(255, 206, 124, 0.14) 55%,
+      transparent 92%
+    ),
+    conic-gradient(
+      from 154deg at 50% -2%,
+      transparent 0deg,
+      rgba(255, 224, 154, 0.12) 10deg,
+      rgba(255, 230, 168, 0.26) 26deg,
+      rgba(255, 224, 154, 0.12) 42deg,
+      transparent 52deg
+    );
+  filter: blur(18px);
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 0.32s ease;
 }
 
-/* Dây giật */
-.lamp-cord {
+.lamp-scene.lamp-on .lamp-cone {
+  opacity: 1;
+}
+
+/* ===== SEAMLESS ARTICULATED PULL CORD & FINIAL ===== */
+.lamp-cord-anchor {
   position: absolute;
-  left: 78px;
-  top: 204px;
+  left: 46px;
+  top: 209px;
   width: 0;
-  height: 110px;
-  transition: height 0.55s cubic-bezier(0.34, 1.8, 0.5, 1);
+  height: 0;
+  z-index: 3;
 }
 
-.lamp-chain {
+.lamp-chain-svg {
   position: absolute;
-  left: -3px;
+  left: -70px;
   top: 0;
-  bottom: 0;
-  width: 6px;
-  background: radial-gradient(circle at 3px 3px, #e3c98a 0 1.6px, #6d5a2c 2.2px, transparent 2.8px)
-    0 0 / 6px 6px repeat-y;
+  width: 140px;
+  height: 260px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.65));
 }
 
 .lamp-knob {
   position: absolute;
-  left: -8px;
-  top: 100%;
-  margin-top: -2px;
-  width: 16px;
-  height: 30px;
-  border-radius: 8px 8px 10px 10px / 6px 6px 14px 14px;
-  background: linear-gradient(90deg, #8a6a22, #f6dc92 40%, #a67c26);
-  box-shadow: 0 3px 6px #000;
+  left: -10px;
+  top: -1px;
+  width: 20px;
+  height: 33px;
+  transform-origin: 10px 2px;
+  will-change: transform;
   cursor: grab;
   touch-action: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.72));
+  transition: filter 0.2s ease;
+}
+
+.lamp-scene.lamp-on .lamp-knob {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 8px rgba(255, 206, 114, 0.25));
 }
 
 .lamp-knob::before {
   content: '';
   position: absolute;
-  inset: -24px -26px;
+  inset: -18px -22px;
 }
 
 .lamp-knob:active {
@@ -264,16 +233,17 @@
 .lamp-knob:focus-visible {
   outline: 2px solid var(--lamp-amber);
   outline-offset: 6px;
+  border-radius: 10px;
 }
 
 .lamp-hint {
   position: absolute;
-  left: 508px;
-  top: 312px;
+  left: 478px;
+  top: 320px;
   font-size: 12px;
-  letter-spacing: 1.5px;
-  color: rgba(214, 184, 116, 0.75);
-  animation: lamp-hint 2s ease-in-out infinite;
+  letter-spacing: 1.4px;
+  color: rgba(224, 194, 128, 0.8);
+  animation: lamp-hint 2.2s ease-in-out infinite;
   transition: opacity 0.6s;
   pointer-events: none;
   white-space: nowrap;
@@ -281,10 +251,13 @@
 
 @media (max-width: 520px) {
   .lamp-hint {
-    left: 448px;
-    top: 344px;
+    left: 470px;
+    top: 324px;
+    max-width: 146px;
+    white-space: normal;
+    line-height: 1.35;
     font-size: 11px;
-    letter-spacing: 1px;
+    letter-spacing: 0.8px;
   }
 }
 
@@ -295,17 +268,15 @@
 
 @keyframes lamp-hint {
   50% {
-    opacity: 0.3;
+    opacity: 0.32;
   }
 }
 
 /* Bụi trong chùm sáng */
 .lamp-dust span {
   position: absolute;
-  width: 2px;
-  height: 2px;
   border-radius: 50%;
-  background: #ffe6b0;
+  background: radial-gradient(circle, #fff3cf, rgba(255, 224, 154, 0.3));
   opacity: 0;
   z-index: 8;
 }
@@ -316,11 +287,11 @@
 
 @keyframes lamp-mote {
   from {
-    opacity: 0.1;
+    opacity: 0.08;
     transform: translate(0, 0);
   }
   to {
-    opacity: 0.7;
+    opacity: 0.65;
     transform: translate(var(--lamp-dx), var(--lamp-dy));
   }
 }
@@ -599,9 +570,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lamp-fixture.lamp-swing {
-    animation: none;
-  }
   .lamp-dust {
     display: none;
   }

@@ -50,8 +50,10 @@ interface FuelConsumptionSectionProps {
   vehicles: Vehicle[];
   selectedMonth: string;
   filters: Pick<GlobalFilters, 'plateKey' | 'vehicleType' | 'department'>;
+  mode?: 'overview' | 'entry';
   demoMode?: boolean;
   onChangeMonth?: (month: string) => void;
+  onOpenFuelEntryTab?: () => void;
   onSaveFuelRecord: (
     vehicleId: string,
     record: Omit<FuelMonthlyRecord, 'updated_at'>
@@ -127,8 +129,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
   vehicles,
   selectedMonth,
   filters,
+  mode = 'overview',
   demoMode = false,
   onChangeMonth,
+  onOpenFuelEntryTab,
   onSaveFuelRecord,
   onOpenVehicle,
   onNotify,
@@ -136,7 +140,6 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
   const { lang, t } = useLanguage();
   const numLocale = lang === 'th' ? 'en-US' : 'vi-VN';
   const [chartMetric, setChartMetric] = useState<'norm' | 'cost'>('norm');
-  const [showInputTable, setShowInputTable] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, FuelDraftRow>>(() =>
     buildInitialDrafts(vehicles, selectedMonth)
   );
@@ -218,6 +221,22 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
   const dirtyVehicleIds = useMemo(
     () => Object.entries(drafts).filter(([, d]) => d.dirty).map(([id]) => id),
     [drafts]
+  );
+
+  // Vehicles with abnormal fuel norm spike vs previous month (>= +10% or >= +1.0 L/100km)
+  const spikeRows = useMemo(
+    () =>
+      summary.rows
+        .filter(
+          (r) =>
+            r.normPer100Km !== null &&
+            r.prevNormPer100Km !== null &&
+            r.normDelta !== null &&
+            r.normDelta > 0 &&
+            ((r.normPctChange !== null && r.normPctChange >= 10) || r.normDelta >= 1.0)
+        )
+        .sort((a, b) => (b.normPctChange ?? 0) - (a.normPctChange ?? 0)),
+    [summary.rows]
   );
 
   const updateDraft = (vehicleId: string, patch: Partial<FuelDraftRow>) => {
@@ -418,7 +437,11 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="fluid-section-title font-extrabold text-slate-950 tracking-tight">
-                {lang === 'th'
+                {mode === 'entry'
+                  ? lang === 'th'
+                    ? `กรอกข้อมูลอัตราสิ้นเปลืองน้ำมันและเลขไมล์ — ${monthLabel}`
+                    : `NHẬP LIỆU ĐỊNH MỨC TIÊU THỤ NHIÊN LIỆU — ${monthLabel.toUpperCase()}`
+                  : lang === 'th'
                   ? `อัตราสิ้นเปลืองน้ำมันและระยะทางวิ่ง (กม.) — ${monthLabel}`
                   : `ĐỊNH MỨC NHIÊN LIỆU & KM VẬN HÀNH — ${monthLabel.toUpperCase()}`}
               </h2>
@@ -457,319 +480,413 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             </label>
           )}
 
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl glass-segment">
-            <button
-              type="button"
-              onClick={() => setChartMetric('norm')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                chartMetric === 'norm' ? 'tab-3d-active' : 'tab-3d'
-              }`}
-            >
-              {lang === 'th' ? 'อัตราสิ้นเปลือง ลิตร/100 กม.' : 'Định mức L/100km'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setChartMetric('cost')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
-                chartMetric === 'cost' ? 'tab-3d-active' : 'tab-3d'
-              }`}
-            >
-              {lang === 'th' ? 'ค่าน้ำมันเชื้อเพลิง' : 'Chi phí nhiên liệu'}
-            </button>
-          </div>
+          {mode === 'overview' && (
+            <>
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl glass-segment">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('norm')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+                    chartMetric === 'norm' ? 'tab-3d-active' : 'tab-3d'
+                  }`}
+                >
+                  {lang === 'th' ? 'อัตราสิ้นเปลือง ลิตร/100 กม.' : 'Định mức L/100km'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric('cost')}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${
+                    chartMetric === 'cost' ? 'tab-3d-active' : 'tab-3d'
+                  }`}
+                >
+                  {lang === 'th' ? 'ค่าน้ำมันเชื้อเพลิง' : 'Chi phí nhiên liệu'}
+                </button>
+              </div>
 
-          <button
-            type="button"
-            onClick={() => setShowInputTable((v) => !v)}
-            className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl glass-tile text-xs font-bold text-blue-800 whitespace-nowrap touch-press"
-          >
-            <PencilLine className="w-3.5 h-3.5 shrink-0" />
-            {showInputTable
-              ? lang === 'th'
-                ? 'ซ่อนตารางกรอกข้อมูล'
-                : 'Thu gọn bảng nhập'
-              : lang === 'th'
-              ? 'กรอกเลขไมล์และค่าน้ำมัน'
-              : 'Nhập số km & nhiên liệu'}
-          </button>
+              {onOpenFuelEntryTab && (
+                <button
+                  type="button"
+                  onClick={onOpenFuelEntryTab}
+                  className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl glass-tile text-xs font-bold text-blue-800 whitespace-nowrap touch-press"
+                >
+                  <PencilLine className="w-3.5 h-3.5 shrink-0" />
+                  {lang === 'th' ? 'กรอกเลขไมล์และน้ำมัน →' : 'Nhập liệu định mức →'}
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
-      {/* 4 Summary Fuel KPI Tiles */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <div className="glass-tile rounded-xl p-3.5 space-y-1">
-          <div className="text-[11px] font-semibold text-slate-600">
-            {t.fuel.totalFuelCostLabel} ({shortCur})
-          </div>
-          <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
-            {formatVND(summary.totalFuelCost, lang)}
-          </div>
-          <div className="flex items-center gap-1.5 text-[11px]">
-            {summary.fuelCostPctChange !== null && summary.prevTotalFuelCost > 0 ? (
-              <span
-                className={`inline-flex items-center gap-1 font-bold tabular-nums ${
-                  summary.fuelCostPctChange > 0
-                    ? 'text-rose-700'
-                    : summary.fuelCostPctChange < 0
-                    ? 'text-emerald-700'
-                    : 'text-slate-600'
-                }`}
-              >
-                {summary.fuelCostPctChange > 0 ? (
-                  <TrendingUp className="w-3 h-3" />
-                ) : summary.fuelCostPctChange < 0 ? (
-                  <TrendingDown className="w-3 h-3" />
+      {mode === 'overview' && (
+        <>
+          {/* 4 Summary Fuel KPI Tiles */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            <div className="glass-tile rounded-xl p-3.5 space-y-1">
+              <div className="text-[11px] font-semibold text-slate-600">
+                {t.fuel.totalFuelCostLabel} ({shortCur})
+              </div>
+              <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
+                {formatVND(summary.totalFuelCost, lang)}
+              </div>
+              <div className="flex items-center gap-1.5 text-[11px]">
+                {summary.fuelCostPctChange !== null && summary.prevTotalFuelCost > 0 ? (
+                  <span
+                    className={`inline-flex items-center gap-1 font-bold tabular-nums ${
+                      summary.fuelCostPctChange > 0
+                        ? 'text-rose-700'
+                        : summary.fuelCostPctChange < 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {summary.fuelCostPctChange > 0 ? (
+                      <TrendingUp className="w-3 h-3" />
+                    ) : summary.fuelCostPctChange < 0 ? (
+                      <TrendingDown className="w-3 h-3" />
+                    ) : (
+                      <Minus className="w-3 h-3" />
+                    )}
+                    {summary.fuelCostPctChange > 0 ? '+' : ''}
+                    {summary.fuelCostPctChange.toFixed(1)}% {t.kpi.vsPrevLabel} {shortPrev}
+                  </span>
                 ) : (
-                  <Minus className="w-3 h-3" />
+                  <span className="text-slate-500">
+                    {lang === 'th' ? `เปรียบเทียบกับ ${prevMonthLabel}` : `So sánh với ${prevMonthLabel}`}
+                  </span>
                 )}
-                {summary.fuelCostPctChange > 0 ? '+' : ''}
-                {summary.fuelCostPctChange.toFixed(1)}% {t.kpi.vsPrevLabel} {shortPrev}
-              </span>
-            ) : (
-              <span className="text-slate-500">
-                {lang === 'th' ? `เปรียบเทียบกับ ${prevMonthLabel}` : `So sánh với ${prevMonthLabel}`}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="glass-tile rounded-xl p-3.5 space-y-1">
-          <div className="text-[11px] font-semibold text-slate-600">
-            {t.fuel.avgNormLabel}
-          </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-mono text-lg font-extrabold text-amber-700 tabular-nums">
-              {summary.avgFleetNorm !== null ? formatFuelNorm(summary.avgFleetNorm) : '—'}
-            </span>
-            <span className="text-xs font-bold text-slate-600">{normUnitShort}</span>
-          </div>
-          <div className="text-[11px]">
-            {summary.avgFleetNormDelta !== null ? (
-              <span
-                className={`inline-flex items-center gap-1 font-bold tabular-nums ${
-                  summary.avgFleetNormDelta > 0.05
-                    ? 'text-rose-700'
-                    : summary.avgFleetNormDelta < -0.05
-                    ? 'text-emerald-700'
-                    : 'text-slate-600'
-                }`}
-              >
-                {summary.avgFleetNormDelta > 0.05
-                  ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
-                  : summary.avgFleetNormDelta < -0.05
-                  ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
-                  : lang === 'th'
-                  ? `คงที่เทียบกับ ${shortPrev}`
-                  : `Ổn định so với ${shortPrev}`}
-              </span>
-            ) : (
-              <span className="text-slate-500">
-                {t.fuel.formulaShort}
-              </span>
-            )}
-          </div>
-        </div>
-
-        <div className="glass-tile rounded-xl p-3.5 space-y-1">
-          <div className="text-[11px] font-semibold text-slate-600">
-            {lang === 'th' ? 'ระยะทางวิ่งรวม (C - B)' : 'Tổng quãng đường (C - B)'}
-          </div>
-          <div className="font-mono text-lg font-extrabold text-blue-700 tabular-nums">
-            {summary.totalDistanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
-          </div>
-          <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-            {lang === 'th' ? 'ปริมาณน้ำมันรวม: ' : 'Tổng xăng/dầu: '}
-            <strong>{summary.totalFuelLiters.toLocaleString(numLocale)}</strong>{' '}
-            {lang === 'th' ? 'ลิตร' : 'lít'}
-          </div>
-        </div>
-
-        <div className="glass-tile rounded-xl p-3.5 space-y-1">
-          <div className="text-[11px] font-semibold text-slate-600">
-            {lang === 'th' ? 'ความคืบหน้าการกรอกข้อมูลน้ำมันรายเดือน' : 'Tiến độ nhập nhiên liệu tháng'}
-          </div>
-          <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
-            {summary.recordedVehicleCount}/{summary.totalVehicleCount} {t.fuel.vehiclesUnit}
-          </div>
-          <div className="text-[11px] text-slate-600">
-            {summary.recordedVehicleCount === summary.totalVehicleCount && summary.totalVehicleCount > 0
-              ? lang === 'th'
-                ? 'บันทึกข้อมูลครบทั้งกองรถแล้ว'
-                : 'Đã đủ số liệu toàn đội xe'
-              : lang === 'th'
-              ? 'กรอกเลขไมล์เริ่มต้น-สิ้นสุดเพื่อคำนวณอัตโนมัติ'
-              : 'Nhập km đầu - cuối để tự tính'}
-          </div>
-        </div>
-      </div>
-
-      {/* Comparison Bar Chart */}
-      <div className="glass-tile rounded-2xl p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <BarChart3 className="w-4 h-4 text-blue-600 shrink-0" />
-            <h3 className="text-xs sm:text-sm font-extrabold text-slate-950">
-              {chartMetric === 'norm'
-                ? lang === 'th'
-                  ? `กราฟเปรียบเทียบอัตราสิ้นเปลืองน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
-                  : `Biểu đồ so sánh định mức tiêu thụ từng xe (${shortCur} vs ${shortPrev})`
-                : lang === 'th'
-                ? `กราฟเปรียบเทียบค่าใช้จ่ายน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
-                : `Biểu đồ so sánh chi phí nhiên liệu từng xe (${shortCur} vs ${shortPrev})`}
-            </h3>
-          </div>
-          <div className="text-[11px] font-mono text-slate-600 bg-white/75 px-2.5 py-1 rounded-lg border border-white/90">
-            {lang === 'th' ? (
-              <>
-                ตัวอย่าง: A=35 ลิตร, B=3,000, C=3,500 → (35 / (3,500 - 3,000)) × 100 = <strong>7.0</strong> ลิตร/100 กม.
-              </>
-            ) : (
-              <>
-                VD: A=35L, B=3.000, C=3.500 → (35 / (3.500 - 3.000)) × 100 = <strong>7.0</strong> L/100km
-              </>
-            )}
-          </div>
-        </div>
-
-        {chartData.length === 0 ? (
-          <div className="py-8 px-4 text-center rounded-xl bg-white/45 border border-dashed border-slate-300/80 space-y-1.5">
-            <Gauge className="w-6 h-6 text-slate-400 mx-auto" />
-            <div className="text-xs font-bold text-slate-800">
-              {lang === 'th'
-                ? `ยังไม่มีข้อมูลระยะทางและน้ำมันสำหรับ ${monthLabel}`
-                : `Chưa có dữ liệu km & nhiên liệu cho ${monthLabel}`}
+              </div>
             </div>
-            <div className="text-[11px] text-slate-600">
-              {lang === 'th'
-                ? 'กรอกเลขไมล์เริ่มต้น (B), สิ้นสุด (C), ปริมาณน้ำมัน (A) และค่าใช้จ่ายรวมในตารางด้านล่างเพื่อแสดงกราฟเปรียบเทียบ'
-                : 'Nhập Km đầu (B), Km cuối (C), Lượng nhiên liệu (A) và Tổng chi phí ở bảng bên dưới để hiển thị biểu đồ so sánh.'}
+
+            <div className="glass-tile rounded-xl p-3.5 space-y-1">
+              <div className="text-[11px] font-semibold text-slate-600">
+                {t.fuel.avgNormLabel}
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-lg font-extrabold text-amber-700 tabular-nums">
+                  {summary.avgFleetNorm !== null ? formatFuelNorm(summary.avgFleetNorm) : '—'}
+                </span>
+                <span className="text-xs font-bold text-slate-600">{normUnitShort}</span>
+              </div>
+              <div className="text-[11px]">
+                {summary.avgFleetNormDelta !== null ? (
+                  <span
+                    className={`inline-flex items-center gap-1 font-bold tabular-nums ${
+                      summary.avgFleetNormDelta > 0.05
+                        ? 'text-rose-700'
+                        : summary.avgFleetNormDelta < -0.05
+                        ? 'text-emerald-700'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {summary.avgFleetNormDelta > 0.05
+                      ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                      : summary.avgFleetNormDelta < -0.05
+                      ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                      : lang === 'th'
+                      ? `คงที่เทียบกับ ${shortPrev}`
+                      : `Ổn định so với ${shortPrev}`}
+                  </span>
+                ) : (
+                  <span className="text-slate-500">{t.fuel.formulaShort}</span>
+                )}
+              </div>
+            </div>
+
+            <div className="glass-tile rounded-xl p-3.5 space-y-1">
+              <div className="text-[11px] font-semibold text-slate-600">
+                {lang === 'th' ? 'ระยะทางวิ่งรวม (C - B)' : 'Tổng quãng đường (C - B)'}
+              </div>
+              <div className="font-mono text-lg font-extrabold text-blue-700 tabular-nums">
+                {summary.totalDistanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
+              </div>
+              <div className="text-[11px] font-mono text-slate-600 tabular-nums">
+                {lang === 'th' ? 'ปริมาณน้ำมันรวม: ' : 'Tổng xăng/dầu: '}
+                <strong>{summary.totalFuelLiters.toLocaleString(numLocale)}</strong>{' '}
+                {lang === 'th' ? 'ลิตร' : 'lít'}
+              </div>
+            </div>
+
+            {/* Card 4: Tăng đột biến (Spiked Fuel Consumption Vehicles) + Recorded Progress */}
+            <div
+              className={`glass-tile rounded-xl p-3.5 space-y-1.5 ${
+                spikeRows.length > 0
+                  ? 'border-rose-300/90! bg-linear-to-br! from-rose-50/75! via-white/75! to-amber-50/55!'
+                  : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">
+                  <AlertTriangle
+                    className={`w-3.5 h-3.5 shrink-0 ${
+                      spikeRows.length > 0 ? 'text-rose-600' : 'text-emerald-600'
+                    }`}
+                  />
+                  {lang === 'th' ? 'อัตราสิ้นเปลืองพุ่งสูงผิดปกติ' : 'Tăng đột biến'}
+                </span>
+                <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-white/80 border border-slate-200/80 text-slate-600 whitespace-nowrap">
+                  {lang === 'th' ? 'กรอกแล้ว' : 'Đã nhập'} {summary.recordedVehicleCount}/
+                  {summary.totalVehicleCount} {t.fuel.vehiclesUnit}
+                </span>
+              </div>
+
+              {spikeRows.length > 0 ? (
+                <>
+                  <div className="font-mono text-base font-extrabold text-rose-700 tabular-nums leading-tight">
+                    {spikeRows.length}{' '}
+                    {lang === 'th' ? 'คันเพิ่มขึ้นผิดปกติ' : 'xe tăng định mức đột biến'}
+                  </div>
+                  <div className="flex flex-wrap gap-1 pt-0.5 max-h-[60px] overflow-y-auto">
+                    {spikeRows.map((sr) => (
+                      <button
+                        key={sr.vehicle.id}
+                        type="button"
+                        onClick={() => onOpenVehicle?.(sr.vehicle.id, sr.vehicle.plate)}
+                        title={
+                          lang === 'th'
+                            ? `${sr.vehicle.plate}: ${formatFuelNorm(sr.normPer100Km ?? 0)} เทียบเดือนก่อน ${formatFuelNorm(sr.prevNormPer100Km ?? 0)}`
+                            : `${sr.vehicle.plate}: ${formatFuelNorm(sr.normPer100Km ?? 0)} L so với kỳ trước ${formatFuelNorm(sr.prevNormPer100Km ?? 0)} L`
+                        }
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-100/90 hover:bg-rose-200/80 border border-rose-300/80 text-[10.5px] font-mono font-bold text-rose-900 transition-colors"
+                      >
+                        <span>{sr.vehicle.plate}</span>
+                        <span className="text-rose-700">
+                          +{formatFuelNorm(Math.abs(sr.normDelta ?? 0))}L
+                          {sr.normPctChange !== null ? ` (+${Math.round(sr.normPctChange)}%)` : ''}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="font-mono text-base font-extrabold text-emerald-700 tabular-nums leading-tight">
+                    0 {lang === 'th' ? 'คันพุ่งสูงผิดปกติ' : 'xe tăng đột biến'}
+                  </div>
+                  <div className="text-[11px] text-slate-600 leading-snug">
+                    {summary.recordedVehicleCount > 0
+                      ? lang === 'th'
+                        ? `อัตราสิ้นเปลืองทุกคันอยู่ในเกณฑ์ปกติเทียบกับ ${shortPrev}`
+                        : `Các xe có định mức ổn định so với ${shortPrev} (< +10%)`
+                      : lang === 'th'
+                      ? `ยังไม่มีข้อมูลเปรียบเทียบกับ ${shortPrev}`
+                      : `Chưa có số liệu so sánh với ${shortPrev}`}
+                  </div>
+                </>
+              )}
             </div>
           </div>
-        ) : (
-          <div className="w-full h-64 min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                <XAxis
-                  dataKey="plate"
-                  tick={{ fontSize: 11, fill: '#0f172a', fontWeight: 700 }}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#64748b' }}
-                  width={chartMetric === 'norm' ? 48 : 60}
-                  tickFormatter={(v) =>
-                    chartMetric === 'norm'
-                      ? `${formatFuelNorm(Number(v))}`
-                      : formatCompactVND(Number(v), lang)
-                  }
-                />
-                <Tooltip
-                  content={({ active, payload }) => {
-                    if (!active || !payload || payload.length === 0) return null;
-                    const row = payload[0]?.payload as (typeof chartData)[number];
-                    if (!row) return null;
-                    return (
-                      <div className="glass-panel-strong rounded-xl p-3 shadow-xl border border-white/90 text-xs space-y-1.5 min-w-[220px]">
-                        <div className="font-mono font-extrabold text-slate-950">
-                          {row.plate}{' '}
-                          <span className="font-sans font-medium text-slate-600">
-                            · {translateDriverLabel(row.driver, lang)}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
-                          <span className="text-slate-600">
-                            {t.fuel.colNorm} {shortCur}:
-                          </span>
-                          <strong className="font-mono text-right text-blue-700">
-                            {row.hasCurrentNorm ? `${formatFuelNorm(row.currentNorm)} ${normUnitShort}` : '—'}
-                          </strong>
-                          <span className="text-slate-600">
-                            {t.fuel.colNorm} {shortPrev}:
-                          </span>
-                          <strong className="font-mono text-right text-slate-700">
-                            {row.hasPrevNorm ? `${formatFuelNorm(row.prevNorm)} ${normUnitShort}` : '—'}
-                          </strong>
-                          <span className="text-slate-600">{t.fuel.colDistance}:</span>
-                          <strong className="font-mono text-right text-slate-900">
-                            {row.distanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
-                          </strong>
-                          <span className="text-slate-600">
-                            {lang === 'th' ? 'น้ำมัน (A):' : 'Nhiên liệu (A):'}
-                          </span>
-                          <strong className="font-mono text-right text-slate-900">
-                            {row.fuelLiters.toLocaleString(numLocale)} {lang === 'th' ? 'ลิตร' : 'lít'}
-                          </strong>
-                          <span className="text-slate-600">
-                            {lang === 'th' ? `ค่าน้ำมัน ${shortCur}:` : `Chi phí ${shortCur}:`}
-                          </span>
-                          <strong className="font-mono text-right text-amber-700">
-                            {formatVND(row.currentCost, lang)}
-                          </strong>
-                          <span className="text-slate-600">
-                            {lang === 'th' ? `ค่าน้ำมัน ${shortPrev}:` : `Chi phí ${shortPrev}:`}
-                          </span>
-                          <strong className="font-mono text-right text-slate-600">
-                            {formatVND(row.prevCost, lang)}
-                          </strong>
-                        </div>
-                        {row.normDelta !== null && (
-                          <div
-                            className={`pt-1 border-t border-slate-200/70 font-bold text-[11px] ${
-                              row.trend === 'up'
-                                ? 'text-rose-700'
-                                : row.trend === 'down'
-                                ? 'text-emerald-700'
-                                : 'text-slate-600'
-                            }`}
-                          >
-                            {row.trend === 'up'
-                              ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
-                              : row.trend === 'down'
-                              ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
-                              : `${t.fuel.trendFlat} ${t.kpi.vsPrevLabel} ${shortPrev}`}
+
+          {/* Comparison Bar Chart */}
+          <div className="glass-tile rounded-2xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-4 h-4 text-blue-600 shrink-0" />
+                <h3 className="text-xs sm:text-sm font-extrabold text-slate-950">
+                  {chartMetric === 'norm'
+                    ? lang === 'th'
+                      ? `กราฟเปรียบเทียบอัตราสิ้นเปลืองน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
+                      : `Biểu đồ so sánh định mức tiêu thụ từng xe (${shortCur} vs ${shortPrev})`
+                    : lang === 'th'
+                    ? `กราฟเปรียบเทียบค่าใช้จ่ายน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
+                    : `Biểu đồ so sánh chi phí nhiên liệu từng xe (${shortCur} vs ${shortPrev})`}
+                </h3>
+              </div>
+              <div className="text-[11px] font-mono text-slate-600 bg-white/75 px-2.5 py-1 rounded-lg border border-white/90">
+                {lang === 'th' ? (
+                  <>
+                    ตัวอย่าง: A=35 ลิตร, B=3,000, C=3,500 → (35 / (3,500 - 3,000)) × 100 = <strong>7.0</strong> ลิตร/100 กม.
+                  </>
+                ) : (
+                  <>
+                    VD: A=35L, B=3.000, C=3.500 → (35 / (3.500 - 3.000)) × 100 = <strong>7.0</strong> L/100km
+                  </>
+                )}
+              </div>
+            </div>
+
+            {chartData.length === 0 ? (
+              <div className="py-8 px-4 text-center rounded-xl bg-white/45 border border-dashed border-slate-300/80 space-y-2">
+                <Gauge className="w-6 h-6 text-slate-400 mx-auto" />
+                <div className="text-xs font-bold text-slate-800">
+                  {lang === 'th'
+                    ? `ยังไม่มีข้อมูลระยะทางและน้ำมันสำหรับ ${monthLabel}`
+                    : `Chưa có dữ liệu km & nhiên liệu cho ${monthLabel}`}
+                </div>
+                <div className="text-[11px] text-slate-600">
+                  {lang === 'th'
+                    ? 'กรุณาไปที่แท็บ อัตราสิ้นเปลือง เพื่อกรอกเลขไมล์เริ่มต้น (B), สิ้นสุด (C), ปริมาณน้ำมัน (A) และค่าใช้จ่ายรวม'
+                    : 'Hãy chuyển sang tab Định Mức Tiêu Thụ để nhập Km đầu (B), Km cuối (C), Lượng nhiên liệu (A) và Tổng chi phí.'}
+                </div>
+                {onOpenFuelEntryTab && (
+                  <button
+                    type="button"
+                    onClick={onOpenFuelEntryTab}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-button-primary text-white text-xs font-bold touch-press"
+                  >
+                    <PencilLine className="w-3.5 h-3.5" />
+                    {lang === 'th' ? 'ไปที่หน้ากรอกข้อมูลน้ำมัน' : 'Mở tab Định Mức Tiêu Thụ'}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="w-full h-64 min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <XAxis
+                      dataKey="plate"
+                      tick={{ fontSize: 11, fill: '#0f172a', fontWeight: 700 }}
+                    />
+                    <YAxis
+                      tick={{ fontSize: 11, fill: '#64748b' }}
+                      width={chartMetric === 'norm' ? 48 : 60}
+                      tickFormatter={(v) =>
+                        chartMetric === 'norm'
+                          ? `${formatFuelNorm(Number(v))}`
+                          : formatCompactVND(Number(v), lang)
+                      }
+                    />
+                    <Tooltip
+                      content={({ active, payload }) => {
+                        if (!active || !payload || payload.length === 0) return null;
+                        const row = payload[0]?.payload as (typeof chartData)[number];
+                        if (!row) return null;
+                        return (
+                          <div className="glass-panel-strong rounded-xl p-3 shadow-xl border border-white/90 text-xs space-y-1.5 min-w-[220px]">
+                            <div className="font-mono font-extrabold text-slate-950">
+                              {row.plate}{' '}
+                              <span className="font-sans font-medium text-slate-600">
+                                · {translateDriverLabel(row.driver, lang)}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
+                              <span className="text-slate-600">
+                                {t.fuel.colNorm} {shortCur}:
+                              </span>
+                              <strong className="font-mono text-right text-blue-700">
+                                {row.hasCurrentNorm ? `${formatFuelNorm(row.currentNorm)} ${normUnitShort}` : '—'}
+                              </strong>
+                              <span className="text-slate-600">
+                                {t.fuel.colNorm} {shortPrev}:
+                              </span>
+                              <strong className="font-mono text-right text-slate-700">
+                                {row.hasPrevNorm ? `${formatFuelNorm(row.prevNorm)} ${normUnitShort}` : '—'}
+                              </strong>
+                              <span className="text-slate-600">{t.fuel.colDistance}:</span>
+                              <strong className="font-mono text-right text-slate-900">
+                                {row.distanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
+                              </strong>
+                              <span className="text-slate-600">
+                                {lang === 'th' ? 'น้ำมัน (A):' : 'Nhiên liệu (A):'}
+                              </span>
+                              <strong className="font-mono text-right text-slate-900">
+                                {row.fuelLiters.toLocaleString(numLocale)} {lang === 'th' ? 'ลิตร' : 'lít'}
+                              </strong>
+                              <span className="text-slate-600">
+                                {lang === 'th' ? `ค่าน้ำมัน ${shortCur}:` : `Chi phí ${shortCur}:`}
+                              </span>
+                              <strong className="font-mono text-right text-amber-700">
+                                {formatVND(row.currentCost, lang)}
+                              </strong>
+                              <span className="text-slate-600">
+                                {lang === 'th' ? `ค่าน้ำมัน ${shortPrev}:` : `Chi phí ${shortPrev}:`}
+                              </span>
+                              <strong className="font-mono text-right text-slate-600">
+                                {formatVND(row.prevCost, lang)}
+                              </strong>
+                            </div>
+                            {row.normDelta !== null && (
+                              <div
+                                className={`pt-1 border-t border-slate-200/70 font-bold text-[11px] ${
+                                  row.trend === 'up'
+                                    ? 'text-rose-700'
+                                    : row.trend === 'down'
+                                    ? 'text-emerald-700'
+                                    : 'text-slate-600'
+                                }`}
+                              >
+                                {row.trend === 'up'
+                                  ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                                  : row.trend === 'down'
+                                  ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                                  : `${t.fuel.trendFlat} ${t.kpi.vsPrevLabel} ${shortPrev}`}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    );
-                  }}
-                />
-                <Legend
-                  wrapperStyle={{ fontSize: 11, fontWeight: 600 }}
-                  formatter={(value) => (
-                    <span className="text-slate-700">{value}</span>
-                  )}
-                />
-                <Bar
-                  name={
-                    chartMetric === 'norm'
-                      ? `${t.fuel.prevMonthShort} (${shortPrev})`
-                      : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortPrev}`
-                  }
-                  dataKey={chartMetric === 'norm' ? 'prevNorm' : 'prevCost'}
-                  fill="#94A3B8"
-                  radius={[6, 6, 0, 0]}
-                  barSize={22}
-                />
-                <Bar
-                  name={
-                    chartMetric === 'norm'
-                      ? `${lang === 'th' ? 'เดือนที่เลือก' : 'Tháng chọn'} (${shortCur})`
-                      : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortCur}`
-                  }
-                  dataKey={chartMetric === 'norm' ? 'currentNorm' : 'currentCost'}
-                  fill={chartMetric === 'norm' ? '#D97706' : '#2563EB'}
-                  radius={[6, 6, 0, 0]}
-                  barSize={22}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+                        );
+                      }}
+                    />
+                    <Legend
+                      wrapperStyle={{ fontSize: 11, fontWeight: 600 }}
+                      formatter={(value) => <span className="text-slate-700">{value}</span>}
+                    />
+                    <Bar
+                      name={
+                        chartMetric === 'norm'
+                          ? `${t.fuel.prevMonthShort} (${shortPrev})`
+                          : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortPrev}`
+                      }
+                      dataKey={chartMetric === 'norm' ? 'prevNorm' : 'prevCost'}
+                      fill="#94A3B8"
+                      radius={[6, 6, 0, 0]}
+                      barSize={22}
+                    />
+                    <Bar
+                      name={
+                        chartMetric === 'norm'
+                          ? `${lang === 'th' ? 'เดือนที่เลือก' : 'Tháng chọn'} (${shortCur})`
+                          : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortCur}`
+                      }
+                      dataKey={chartMetric === 'norm' ? 'currentNorm' : 'currentCost'}
+                      fill={chartMetric === 'norm' ? '#D97706' : '#2563EB'}
+                      radius={[6, 6, 0, 0]}
+                      barSize={22}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            )}
           </div>
-        )}
-      </div>
+        </>
+      )}
 
-      {/* Data Entry & Per-Vehicle Comparison Table */}
-      {showInputTable && (
+      {/* Data Entry & Per-Vehicle Comparison Table (Dedicated Tab: Định Mức Tiêu Thụ) */}
+      {mode === 'entry' && (
         <div className="space-y-3">
+          {/* Quick status strip for Entry tab */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl glass-subtle text-xs">
+            <div className="flex flex-wrap items-center gap-3 tabular-nums">
+              <span>
+                {lang === 'th' ? 'ค่าน้ำมันรวม:' : 'Tổng tiền nhiên liệu:'}{' '}
+                <strong className="font-mono text-slate-950">
+                  {formatVND(summary.totalFuelCost, lang)}
+                </strong>
+              </span>
+              <span>
+                {lang === 'th' ? 'เฉลี่ยกองรถ:' : 'Định mức TB:'}{' '}
+                <strong className="font-mono text-amber-700">
+                  {summary.avgFleetNorm !== null
+                    ? `${formatFuelNorm(summary.avgFleetNorm)} ${normUnitShort}`
+                    : '—'}
+                </strong>
+              </span>
+              <span>
+                {lang === 'th' ? 'กรอกแล้ว:' : 'Đã nhập:'}{' '}
+                <strong className="font-mono text-blue-700">
+                  {summary.recordedVehicleCount}/{summary.totalVehicleCount} {t.fuel.vehiclesUnit}
+                </strong>
+              </span>
+              {spikeRows.length > 0 && (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-100 border border-rose-200 font-bold text-rose-800">
+                  <AlertTriangle className="w-3 h-3" />
+                  {lang === 'th' ? 'พุ่งสูงผิดปกติ:' : 'Tăng đột biến:'}{' '}
+                  {spikeRows.map((s) => s.vehicle.plate).join(', ')}
+                </span>
+              )}
+            </div>
+          </div>
+
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-slate-900">
               {t.fuel.entryHeading} ({monthLabel})
@@ -1209,6 +1326,15 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
               </div>
             </>
           )}
+
+          {/* Formula Reference Footer */}
+          <div className="px-3.5 py-2.5 rounded-xl bg-white/55 border border-white/90 text-[11px] text-slate-600 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <strong className="text-slate-800">{t.fuel.legendTitle}</strong>
+            <span>{t.fuel.legendA}</span>
+            <span>{t.fuel.legendB}</span>
+            <span>{t.fuel.legendC}</span>
+            <span className="font-mono text-slate-800">{t.fuel.exampleText}</span>
+          </div>
         </div>
       )}
     </section>

@@ -106,13 +106,18 @@ export interface GlobalFilters {
   searchQuery: string;
 }
 
-export type AppPage = 'dashboard' | 'orders' | 'vehicles' | 'po' | 'settings';
+export type AppPage =
+  | 'dashboard'
+  | 'orders'
+  | 'registration'
+  | 'fuel'
+  | 'vehicles'
+  | 'po'
+  | 'settings';
 
 export type DashboardBlockId =
   | 'kpi_summary'
-  | 'monthly_status'
   | 'fuel_overview'
-  | 'alerts'
   | 'charts'
   | 'orders_table';
 
