@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   BarChart3,
   Check,
+  ChevronRight,
   Fuel,
   Gauge,
   Loader2,
@@ -11,6 +12,7 @@ import {
   Save,
   TrendingDown,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   Bar,
@@ -146,6 +148,16 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
   const [savingId, setSavingId] = useState<string | null>(null);
   const [savingAll, setSavingAll] = useState(false);
   const [rowError, setRowError] = useState<Record<string, string>>({});
+  const [spikeModalOpen, setSpikeModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!spikeModalOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSpikeModalOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [spikeModalOpen]);
 
   // Sync drafts cleanly when selectedMonth or persisted vehicle fuel records change (preserving dirty rows)
   useEffect(() => {
@@ -608,18 +620,25 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             </div>
 
             {/* Card 4: Tăng đột biến (Spiked Fuel Consumption Vehicles) + Recorded Progress */}
-            <div
-              className={`glass-tile rounded-xl p-3.5 space-y-1.5 ${
+            <button
+              type="button"
+              onClick={() => setSpikeModalOpen(true)}
+              aria-label={
+                lang === 'th'
+                  ? 'ดูรายละเอียดรถที่อัตราสิ้นเปลืองพุ่งสูงผิดปกติ'
+                  : 'Xem chi tiết các xe tăng định mức đột biến'
+              }
+              className={`glass-tile rounded-xl p-3.5 space-y-1.5 text-left w-full transition-all touch-press cursor-pointer group ${
                 spikeRows.length > 0
-                  ? 'border-rose-300/90! bg-linear-to-br! from-rose-50/75! via-white/75! to-amber-50/55!'
-                  : ''
+                  ? 'border-red-300/90! bg-linear-to-br! from-red-50/80! via-white/80! to-amber-50/55! hover:border-red-400! hover:shadow-md'
+                  : 'hover:border-slate-300/90 hover:shadow-sm'
               }`}
             >
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 w-full">
                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700">
                   <AlertTriangle
                     className={`w-3.5 h-3.5 shrink-0 ${
-                      spikeRows.length > 0 ? 'text-rose-600' : 'text-emerald-600'
+                      spikeRows.length > 0 ? 'text-red-600' : 'text-emerald-600'
                     }`}
                   />
                   {lang === 'th' ? 'อัตราสิ้นเปลืองพุ่งสูงผิดปกติ' : 'Tăng đột biến'}
@@ -632,49 +651,38 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
               {spikeRows.length > 0 ? (
                 <>
-                  <div className="font-mono text-base font-extrabold text-rose-700 tabular-nums leading-tight">
-                    {spikeRows.length}{' '}
-                    {lang === 'th' ? 'คันเพิ่มขึ้นผิดปกติ' : 'xe tăng định mức đột biến'}
+                  <div className="font-mono text-lg font-extrabold text-red-600 tabular-nums leading-tight">
+                    {spikeRows.length} {lang === 'th' ? 'คัน' : 'xe'}
                   </div>
-                  <div className="flex flex-wrap gap-1 pt-0.5 max-h-[60px] overflow-y-auto">
-                    {spikeRows.map((sr) => (
-                      <button
-                        key={sr.vehicle.id}
-                        type="button"
-                        onClick={() => onOpenVehicle?.(sr.vehicle.id, sr.vehicle.plate)}
-                        title={
-                          lang === 'th'
-                            ? `${sr.vehicle.plate}: ${formatFuelNorm(sr.normPer100Km ?? 0)} เทียบเดือนก่อน ${formatFuelNorm(sr.prevNormPer100Km ?? 0)}`
-                            : `${sr.vehicle.plate}: ${formatFuelNorm(sr.normPer100Km ?? 0)} L so với kỳ trước ${formatFuelNorm(sr.prevNormPer100Km ?? 0)} L`
-                        }
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-rose-100/90 hover:bg-rose-200/80 border border-rose-300/80 text-[10.5px] font-mono font-bold text-rose-900 transition-colors"
-                      >
-                        <span>{sr.vehicle.plate}</span>
-                        <span className="text-rose-700">
-                          +{formatFuelNorm(Math.abs(sr.normDelta ?? 0))}L
-                          {sr.normPctChange !== null ? ` (+${Math.round(sr.normPctChange)}%)` : ''}
-                        </span>
-                      </button>
-                    ))}
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-red-700 group-hover:text-red-800">
+                    <span className="truncate">
+                      {lang === 'th'
+                        ? 'คลิกเพื่อดูรายชื่อรถและข้อมูล'
+                        : 'Click để xem danh sách xe & số liệu'}
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="font-mono text-base font-extrabold text-emerald-700 tabular-nums leading-tight">
-                    0 {lang === 'th' ? 'คันพุ่งสูงผิดปกติ' : 'xe tăng đột biến'}
+                  <div className="font-mono text-lg font-extrabold text-emerald-700 tabular-nums leading-tight">
+                    0 {lang === 'th' ? 'คัน' : 'xe'}
                   </div>
-                  <div className="text-[11px] text-slate-600 leading-snug">
-                    {summary.recordedVehicleCount > 0
-                      ? lang === 'th'
-                        ? `อัตราสิ้นเปลืองทุกคันอยู่ในเกณฑ์ปกติเทียบกับ ${shortPrev}`
-                        : `Các xe có định mức ổn định so với ${shortPrev} (< +10%)`
-                      : lang === 'th'
-                      ? `ยังไม่มีข้อมูลเปรียบเทียบกับ ${shortPrev}`
-                      : `Chưa có số liệu so sánh với ${shortPrev}`}
+                  <div className="flex items-center justify-between gap-1 text-[11px] text-slate-600 leading-snug">
+                    <span className="truncate">
+                      {summary.recordedVehicleCount > 0
+                        ? lang === 'th'
+                          ? `อัตราสิ้นเปลืองปกติเทียบ ${shortPrev}`
+                          : `Ổn định so với ${shortPrev} (< +10%)`
+                        : lang === 'th'
+                        ? `ยังไม่มีข้อมูลเทียบ ${shortPrev}`
+                        : `Chưa có số liệu so với ${shortPrev}`}
+                    </span>
+                    <ChevronRight className="w-3.5 h-3.5 shrink-0 text-slate-400 opacity-75 group-hover:translate-x-0.5 transition-transform" />
                   </div>
                 </>
               )}
-            </div>
+            </button>
           </div>
 
           {/* Comparison Bar Chart */}
@@ -1334,6 +1342,180 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             <span>{t.fuel.legendB}</span>
             <span>{t.fuel.legendC}</span>
             <span className="font-mono text-slate-800">{t.fuel.exampleText}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Spike Vehicles Detail Modal */}
+      {spikeModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-slate-950/45 backdrop-blur-xs"
+          onClick={() => setSpikeModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label={
+            lang === 'th'
+              ? 'รายละเอียดรถที่อัตราสิ้นเปลืองพุ่งสูงผิดปกติ'
+              : 'Chi tiết xe tăng định mức đột biến'
+          }
+        >
+          <div
+            className="glass-panel-strong rounded-2xl w-full max-w-3xl max-h-[86dvh] flex flex-col overflow-hidden shadow-2xl border border-white/90"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200/75 bg-white/55 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    spikeRows.length > 0
+                      ? 'bg-red-100 text-red-600 border border-red-200'
+                      : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                  }`}
+                >
+                  <AlertTriangle className="w-4.5 h-4.5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-950 truncate">
+                    {lang === 'th'
+                      ? `รถที่อัตราสิ้นเปลืองพุ่งสูงผิดปกติ — ${monthLabel}`
+                      : `Danh sách xe tăng định mức đột biến — ${monthLabel}`}
+                  </h3>
+                  <p className="text-[11px] text-slate-600 truncate">
+                    {lang === 'th'
+                      ? `เกณฑ์แจ้งเตือน: เพิ่มขึ้น ≥ 10% หรือ ≥ +1.0 ลิตร/100 กม. เทียบกับ ${prevMonthLabel}`
+                      : `Ngưỡng cảnh báo: tăng ≥ 10% hoặc ≥ +1.0 L/100km so với ${prevMonthLabel}`}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSpikeModalOpen(false)}
+                aria-label={lang === 'th' ? 'ปิด' : 'Đóng'}
+                className="min-w-[36px] min-h-[36px] rounded-xl glass-tile inline-flex items-center justify-center text-slate-600 hover:text-slate-950 shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-4 sm:p-5 overflow-y-auto space-y-3">
+              {spikeRows.length === 0 ? (
+                <div className="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-6 text-center space-y-2">
+                  <div className="font-mono text-xl font-extrabold text-emerald-700">
+                    0 {lang === 'th' ? 'คัน' : 'xe'}
+                  </div>
+                  <div className="text-xs font-semibold text-slate-800">
+                    {lang === 'th'
+                      ? `ยังไม่มีรถที่มีอัตราสิ้นเปลืองพุ่งสูงผิดปกติใน${monthLabel}`
+                      : `Không có xe nào tăng định mức đột biến trong ${monthLabel}.`}
+                  </div>
+                  <div className="text-[11px] text-slate-600">
+                    {lang === 'th'
+                      ? 'รถที่มีข้อมูลครบทั้งเดือนนี้และเดือนก่อนหน้าอยู่ในเกณฑ์ปกติ'
+                      : `Các xe có dữ liệu đối chiếu với ${prevMonthLabel} đều đang ổn định (< +10% và < +1.0 L/100km).`}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-red-50/85 border border-red-200/90 text-xs">
+                    <span className="font-bold text-red-700">
+                      {lang === 'th'
+                        ? `พบทั้งหมด ${spikeRows.length} คัน เพิ่มขึ้นผิดปกติ`
+                        : `Phát hiện ${spikeRows.length} xe tăng định mức đột biến`}
+                    </span>
+                    <span className="text-[11px] text-slate-600">
+                      {lang === 'th'
+                        ? 'คลิกที่ทะเบียนรถเพื่อดูประวัติรถโดยละเอียด'
+                        : 'Nhấn vào biển số xe để mở hồ sơ chi tiết'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {spikeRows.map((sr) => (
+                      <div
+                        key={sr.vehicle.id}
+                        className="glass-tile rounded-xl p-3.5 border border-red-200/85! bg-white/85 space-y-2.5"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSpikeModalOpen(false);
+                                onOpenVehicle?.(sr.vehicle.id, sr.vehicle.plate);
+                              }}
+                              className="inline-flex items-center gap-1.5 font-mono text-sm font-extrabold text-blue-700 hover:text-blue-900 hover:underline"
+                            >
+                              <span>{sr.vehicle.plate}</span>
+                            </button>
+                            <div className="text-[11px] text-slate-600">
+                              {translateDriverLabel(sr.vehicle.driver_name, lang)} ·{' '}
+                              {translateVehicleType(sr.vehicle.type, lang)}
+                              {sr.vehicle.department ? ` · ${sr.vehicle.department}` : ''}
+                            </div>
+                          </div>
+
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-100/90 border border-red-300 text-xs font-mono font-extrabold text-red-700 tabular-nums">
+                            <TrendingUp className="w-3.5 h-3.5 shrink-0" />
+                            +{formatFuelNorm(Math.abs(sr.normDelta ?? 0))} {normUnitShort}
+                            {sr.normPctChange !== null
+                              ? ` (+${sr.normPctChange.toFixed(1)}%)`
+                              : ''}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
+                          <div className="rounded-lg bg-red-50/70 border border-red-200/70 px-2.5 py-2">
+                            <div className="text-slate-600">
+                              {lang === 'th' ? `อัตราฯ ${shortCur}` : `Định mức ${shortCur}`}
+                            </div>
+                            <div className="font-mono text-sm font-extrabold text-red-700 mt-0.5">
+                              {formatFuelNorm(sr.normPer100Km ?? 0)} {normUnitShort}
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+                            <div className="text-slate-600">
+                              {lang === 'th' ? `อัตราฯ ${shortPrev}` : `Định mức ${shortPrev}`}
+                            </div>
+                            <div className="font-mono text-sm font-extrabold text-slate-800 mt-0.5">
+                              {formatFuelNorm(sr.prevNormPer100Km ?? 0)} {normUnitShort}
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+                            <div className="text-slate-600">
+                              {lang === 'th' ? 'ระยะทาง (C - B)' : 'Quãng đường (C - B)'}
+                            </div>
+                            <div className="font-mono font-bold text-slate-900 mt-0.5">
+                              {sr.distanceKm.toLocaleString(numLocale)}{' '}
+                              {lang === 'th' ? 'กม.' : 'km'}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500">
+                              {sr.startKm.toLocaleString(numLocale)} → {sr.endKm.toLocaleString(numLocale)}
+                            </div>
+                          </div>
+
+                          <div className="rounded-lg bg-slate-50/90 border border-slate-200/80 px-2.5 py-2">
+                            <div className="text-slate-600">
+                              {lang === 'th' ? 'น้ำมัน (A) & ค่าน้ำมัน' : 'Số lít (A) & Chi phí'}
+                            </div>
+                            <div className="font-mono font-bold text-slate-900 mt-0.5">
+                              {sr.fuelLiters.toLocaleString(numLocale)}{' '}
+                              {lang === 'th' ? 'ลิตร' : 'lít'}
+                            </div>
+                            <div className="text-[10px] font-mono font-semibold text-amber-700">
+                              {formatVND(sr.fuelCost, lang)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
