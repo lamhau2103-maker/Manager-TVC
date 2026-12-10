@@ -211,94 +211,92 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const [adminDefaultDept, setAdminDefaultDept] = useState(DEPARTMENTS[0]);
   const [adminFeedback, setAdminFeedback] = useState<string | null>(null);
 
+  const prevIsOpenRef = useRef(false);
+
   // Populate form when opening
   useEffect(() => {
-    if (!isOpen) return;
-    setErrorMsg('');
-    setConfirmKmOverride(false);
-    setShowAdminPanel(false);
-    setAdminFeedback(null);
+    if (isOpen && !prevIsOpenRef.current) {
+      setErrorMsg('');
+      setConfirmKmOverride(false);
+      setShowAdminPanel(false);
+      setAdminFeedback(null);
 
-    if (editingOrder) {
-      const editingPlateKey = normalizePlateKey(
-        editingOrder.vehicle?.plate || editingOrder.vehicle_id
-      );
-      const veh =
-        editingOrder.vehicle ??
-        vehicles.find(
-          (v) =>
-            v.id === editingOrder.vehicle_id ||
-            v.plate === editingOrder.vehicle_id ||
-            (editingPlateKey && v.plate_key === editingPlateKey)
+      if (editingOrder) {
+        const editingPlateKey = normalizePlateKey(
+          editingOrder.vehicle?.plate || editingOrder.vehicle_id
         );
-      setServiceDate(editingOrder.service_date);
-      setPlateText(veh?.plate ?? editingOrder.vehicle?.plate ?? editingOrder.vehicle_id ?? '');
-      setSelectedVehicleId(veh?.id ?? editingOrder.vehicle_id);
-      setOdometerKm(
-        editingOrder.odometer_km !== undefined && editingOrder.odometer_km !== null
-          ? String(editingOrder.odometer_km)
-          : ''
-      );
-      setServiceIntervalKm(
-        String(editingOrder.service_interval_km || veh?.service_interval_km || 10000)
-      );
-      setServiceType(editingOrder.service_type);
-      setGarage(editingOrder.garage);
-      setDriverName(
-        editingOrder.driver_name ||
-          (veh?.driver_name && veh.driver_name !== 'Chưa phân công' ? veh.driver_name : '')
-      );
-      setTotalOrderAmountInput(
-        editingOrder.totalAmount > 0 ? String(editingOrder.totalAmount) : ''
-      );
-      setNote(editingOrder.note);
-      setDraftItems(
-        editingOrder.items.length > 0
-          ? editingOrder.items.map((it) => ({
-              localId: it.id,
-              id: it.id,
-              preservedCategory: it.category,
-              preservedPartName: it.part_name,
-              item_name: it.item_name,
-              action: it.action,
-              quantity: it.quantity,
-              po_number: it.po_number,
-            }))
-          : [createEmptyDraftItem()]
-      );
-      return;
-    }
+        const veh =
+          editingOrder.vehicle ??
+          vehicles.find(
+            (v) =>
+              v.id === editingOrder.vehicle_id ||
+              v.plate === editingOrder.vehicle_id ||
+              (editingPlateKey && v.plate_key === editingPlateKey)
+          );
+        setServiceDate(editingOrder.service_date);
+        setPlateText(veh?.plate ?? editingOrder.vehicle?.plate ?? editingOrder.vehicle_id ?? '');
+        setSelectedVehicleId(veh?.id ?? editingOrder.vehicle_id);
+        setOdometerKm(
+          editingOrder.odometer_km !== undefined && editingOrder.odometer_km !== null
+            ? String(editingOrder.odometer_km)
+            : ''
+        );
+        setServiceIntervalKm(
+          String(editingOrder.service_interval_km || veh?.service_interval_km || 10000)
+        );
+        setServiceType(editingOrder.service_type);
+        setGarage(editingOrder.garage);
+        setDriverName(
+          editingOrder.driver_name ||
+            (veh?.driver_name && veh.driver_name !== 'Chưa phân công' ? veh.driver_name : '')
+        );
+        setTotalOrderAmountInput(
+          editingOrder.totalAmount > 0 ? String(editingOrder.totalAmount) : ''
+        );
+        setNote(editingOrder.note);
+        setDraftItems(
+          editingOrder.items.length > 0
+            ? editingOrder.items.map((it) => ({
+                localId: it.id,
+                id: it.id,
+                preservedCategory: it.category,
+                preservedPartName: it.part_name,
+                item_name: it.item_name,
+                action: it.action,
+                quantity: it.quantity,
+                po_number: it.po_number,
+              }))
+            : [createEmptyDraftItem()]
+        );
+      } else {
+        // New order: preselect requested vehicle if provided, otherwise allow selecting any vehicle
+        const preMatched = preselectedVehicleId
+          ? vehicles.find((v) => v.id === preselectedVehicleId || v.plate === preselectedVehicleId)
+          : undefined;
 
-    // New order: preselect requested vehicle if provided, otherwise allow selecting any vehicle
-    const preMatched = preselectedVehicleId
-      ? vehicles.find((v) => v.id === preselectedVehicleId || v.plate === preselectedVehicleId)
-      : undefined;
-
-    if (preMatched) {
-      setPlateText(preMatched.plate);
-      setSelectedVehicleId(preMatched.id);
-      setOdometerKm(preMatched.current_km > 0 ? String(preMatched.current_km) : '');
-      setServiceIntervalKm(String(preMatched.service_interval_km || 10000));
-      setDriverName(preMatched.driver_name === 'Chưa phân công' ? '' : preMatched.driver_name || '');
-    } else {
-      setPlateText('');
-      setSelectedVehicleId('');
-      setOdometerKm('');
-      setServiceIntervalKm('10000');
-      setDriverName('');
+        if (preMatched) {
+          setPlateText(preMatched.plate);
+          setSelectedVehicleId(preMatched.id);
+          setOdometerKm(preMatched.current_km > 0 ? String(preMatched.current_km) : '');
+          setServiceIntervalKm(String(preMatched.service_interval_km || 10000));
+          setDriverName(preMatched.driver_name === 'Chưa phân công' ? '' : preMatched.driver_name || '');
+        } else {
+          setPlateText('');
+          setSelectedVehicleId('');
+          setOdometerKm('');
+          setServiceIntervalKm('10000');
+          setDriverName('');
+        }
+        setServiceDate(REFERENCE_TODAY);
+        setServiceType('Định kỳ');
+        setGarage(DEFAULT_GARAGES[0]);
+        setTotalOrderAmountInput('');
+        setNote('');
+        setDraftItems([createEmptyDraftItem()]);
+      }
     }
-    setServiceDate(REFERENCE_TODAY);
-    setServiceType('Định kỳ');
-    setGarage(DEFAULT_GARAGES[0]);
-    setTotalOrderAmountInput('');
-    setNote('');
-    setDraftItems([createEmptyDraftItem()]);
-  }, [
-    isOpen,
-    editingOrder,
-    vehicles,
-    preselectedVehicleId,
-  ]);
+    prevIsOpenRef.current = isOpen;
+  }, [isOpen, editingOrder, preselectedVehicleId, vehicles]);
 
   const selectedVehicle = useMemo(() => {
     if (!selectedVehicleId) return undefined;
