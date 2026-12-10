@@ -441,7 +441,6 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
       kpi_summary: t.displayCustomize.blocks.kpi_summary.label,
       fuel_overview: t.displayCustomize.blocks.fuel_overview.label,
       charts: t.displayCustomize.blocks.charts.label,
-      orders_table: t.displayCustomize.blocks.orders_table.label,
     }),
     [t]
   );
@@ -1605,24 +1604,6 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             }
                             onFilterChange={updateFilters}
                             onOpenVehicle={openVehicleProfile}
-                          />
-                        );
-                      } else if (blockId === 'orders_table') {
-                        content = (
-                          <OrdersTable
-                            orders={currentFiltered.orders}
-                            canModifyOrders={isAdmin && !demoMode}
-                            onOpenVehicle={openVehicleProfile}
-                            onEditOrder={openEditOrder}
-                            onDeleteOrder={(id) => {
-                              if (!isAdmin || demoMode) return;
-                              store.deleteOrder(id);
-                              showToast(t.toasts.orderDeleted);
-                            }}
-                            onFilterByPo={(po) => updateFilters({ poNumber: po })}
-                            onAddNew={!demoMode ? () => openNewOrder() : undefined}
-                            crossFilterChips={crossFilterChips}
-                            onClearAllCrossFilters={resetAllFilters}
                           />
                         );
                       }

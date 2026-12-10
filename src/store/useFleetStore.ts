@@ -32,7 +32,6 @@ const DEFAULT_DASHBOARD_BLOCK_ORDER: DashboardBlockId[] = [
   'kpi_summary',
   'fuel_overview',
   'charts',
-  'orders_table',
 ];
 
 interface AdminVisibilityConfig {

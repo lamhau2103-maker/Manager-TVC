@@ -118,8 +118,7 @@ export type AppPage =
 export type DashboardBlockId =
   | 'kpi_summary'
   | 'fuel_overview'
-  | 'charts'
-  | 'orders_table';
+  | 'charts';
 
 export interface EnrichedOrder extends MaintenanceOrder {
   vehicle?: Vehicle;

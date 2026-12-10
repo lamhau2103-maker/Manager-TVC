@@ -83,7 +83,6 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
     'kpi_summary',
     'fuel_overview',
     'charts',
-    'orders_table',
   ];
 
   return (
