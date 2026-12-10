@@ -35,6 +35,8 @@ import {
   formatShortMonth,
   formatVND,
 } from '../utils/format';
+import { useLanguage } from '../contexts/LanguageContext';
+import { translateDriverLabel, translateVehicleType } from '../i18n/translations';
 
 interface FuelDraftRow {
   startKm: string;
@@ -131,6 +133,8 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
   onOpenVehicle,
   onNotify,
 }) => {
+  const { lang, t } = useLanguage();
+  const numLocale = lang === 'th' ? 'en-US' : 'vi-VN';
   const [chartMetric, setChartMetric] = useState<'norm' | 'cost'>('norm');
   const [showInputTable, setShowInputTable] = useState(true);
   const [drafts, setDrafts] = useState<Record<string, FuelDraftRow>>(() =>
@@ -176,10 +180,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
     [vehicles, selectedMonth, filters]
   );
 
-  const monthLabel = formatMonthLabel(summary.month);
-  const prevMonthLabel = formatMonthLabel(summary.prevMonth);
-  const shortCur = formatShortMonth(summary.month);
-  const shortPrev = formatShortMonth(summary.prevMonth);
+  const monthLabel = formatMonthLabel(summary.month, lang);
+  const prevMonthLabel = formatMonthLabel(summary.prevMonth, lang);
+  const shortCur = formatShortMonth(summary.month, lang);
+  const shortPrev = formatShortMonth(summary.prevMonth, lang);
 
   const chartData = useMemo(
     () =>
@@ -244,7 +248,11 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
   const handleSaveRow = async (row: VehicleFuelAnalyticsRow) => {
     if (demoMode) {
-      onNotify?.('Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu để lưu vào Supabase.');
+      onNotify?.(
+        lang === 'th'
+          ? 'กำลังเปิดโหมดข้อมูลตัวอย่าง — กรุณาปิดโหมดตัวอย่างเพื่อบันทึกลงฐานข้อมูลจริง'
+          : 'Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu để lưu vào Supabase.'
+      );
       return;
     }
     const d = drafts[row.vehicle.id];
@@ -258,7 +266,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
     if ((endKm > 0 || fuelLiters > 0) && endKm <= startKm) {
       setRowError((prev) => ({
         ...prev,
-        [row.vehicle.id]: 'Km cuối (C) phải lớn hơn Km đầu (B).',
+        [row.vehicle.id]:
+          lang === 'th'
+            ? 'เลขไมล์สิ้นสุด (C) ต้องมากกว่าเลขไมล์เริ่มต้น (B)'
+            : 'Km cuối (C) phải lớn hơn Km đầu (B).',
       }));
       return;
     }
@@ -276,7 +287,11 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
     if (!res.ok) {
       setRowError((prev) => ({
         ...prev,
-        [row.vehicle.id]: res.error || 'Không thể lưu dữ liệu nhiên liệu.',
+        [row.vehicle.id]:
+          res.error ||
+          (lang === 'th'
+            ? 'ไม่สามารถบันทึกข้อมูลน้ำมันเชื้อเพลิงได้'
+            : 'Không thể lưu dữ liệu nhiên liệu.'),
       }));
       return;
     }
@@ -290,9 +305,13 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
     }));
     const normVal = computeFuelNormPer100Km(fuelLiters, startKm, endKm);
     onNotify?.(
-      `Đã lưu nhiên liệu xe ${row.vehicle.plate} (${monthLabel})${
-        normVal !== null ? ` · Định mức: ${formatFuelNorm(normVal)} L/100km` : ''
-      }.`
+      lang === 'th'
+        ? `บันทึกข้อมูลน้ำมันรถ ${row.vehicle.plate} (${monthLabel}) แล้ว${
+            normVal !== null ? ` · อัตราสิ้นเปลือง: ${formatFuelNorm(normVal)} ลิตร/100 กม.` : ''
+          }`
+        : `Đã lưu nhiên liệu xe ${row.vehicle.plate} (${monthLabel})${
+            normVal !== null ? ` · Định mức: ${formatFuelNorm(normVal)} L/100km` : ''
+          }.`
     );
   };
 
@@ -312,7 +331,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
       if ((endKm > 0 || fuelLiters > 0) && endKm <= startKm) {
         setRowError((prev) => ({
           ...prev,
-          [vid]: 'Km cuối (C) phải lớn hơn Km đầu (B).',
+          [vid]:
+            lang === 'th'
+              ? 'เลขไมล์สิ้นสุด (C) ต้องมากกว่าเลขไมล์เริ่มต้น (B)'
+              : 'Km cuối (C) phải lớn hơn Km đầu (B).',
         }));
         continue;
       }
@@ -333,22 +355,28 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
     }
     setSavingAll(false);
     if (savedCount > 0) {
-      onNotify?.(`Đã lưu dữ liệu nhiên liệu cho ${savedCount} xe (${monthLabel}).`);
+      onNotify?.(
+        lang === 'th'
+          ? `บันทึกข้อมูลน้ำมันเชื้อเพลิงจำนวน ${savedCount} คัน (${monthLabel}) เรียบร้อยแล้ว`
+          : `Đã lưu dữ liệu nhiên liệu cho ${savedCount} xe (${monthLabel}).`
+      );
     }
   };
+
+  const normUnitShort = lang === 'th' ? 'ลิตร/100 กม.' : 'L/100km';
 
   const renderTrendBadge = (row: VehicleFuelAnalyticsRow) => {
     if (row.normPer100Km === null) {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/80 border border-slate-200/80 text-[11px] font-medium text-slate-500 whitespace-nowrap">
-          Chưa đủ số liệu
+          {t.fuel.notEnoughData}
         </span>
       );
     }
     if (row.trend === 'none' || row.prevNormPer100Km === null || row.normDelta === null) {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100/85 border border-slate-200/80 text-[11px] font-semibold text-slate-600 whitespace-nowrap">
-          Chưa có {shortPrev}
+          {lang === 'th' ? `ยังไม่มีข้อมูล ${shortPrev}` : `Chưa có ${shortPrev}`}
         </span>
       );
     }
@@ -356,7 +384,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-rose-50/90 border border-rose-200/90 text-[11px] font-bold text-rose-700 tabular-nums whitespace-nowrap">
           <TrendingUp className="w-3 h-3 shrink-0" />
-          Tăng +{formatFuelNorm(Math.abs(row.normDelta))} L/100km
+          {t.fuel.trendUp} +{formatFuelNorm(Math.abs(row.normDelta))} {normUnitShort}
         </span>
       );
     }
@@ -364,21 +392,21 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/90 border border-emerald-200/90 text-[11px] font-bold text-emerald-700 tabular-nums whitespace-nowrap">
           <TrendingDown className="w-3 h-3 shrink-0" />
-          Giảm -{formatFuelNorm(Math.abs(row.normDelta))} L/100km
+          {t.fuel.trendDown} -{formatFuelNorm(Math.abs(row.normDelta))} {normUnitShort}
         </span>
       );
     }
     return (
       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-700 tabular-nums whitespace-nowrap">
         <Minus className="w-3 h-3 shrink-0" />
-        Không đổi (0.0)
+        {lang === 'th' ? 'คงที่ (0.0)' : 'Không đổi (0.0)'}
       </span>
     );
   };
 
   return (
     <section
-      aria-label="Định mức nhiên liệu và chi phí xăng dầu theo tháng"
+      aria-label={t.fuel.title}
       className="glass-panel rounded-2xl p-4 sm:p-5 space-y-4"
     >
       {/* Section Header */}
@@ -390,11 +418,22 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             </div>
             <div className="min-w-0">
               <h2 className="fluid-section-title font-extrabold text-slate-950 tracking-tight">
-                ĐỊNH MỨC NHIÊN LIỆU &amp; KM VẬN HÀNH — {monthLabel.toUpperCase()}
+                {lang === 'th'
+                  ? `อัตราสิ้นเปลืองน้ำมันและระยะทางวิ่ง (กม.) — ${monthLabel}`
+                  : `ĐỊNH MỨC NHIÊN LIỆU & KM VẬN HÀNH — ${monthLabel.toUpperCase()}`}
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Nhập km đầu (B), km cuối (C), số lít đổ (A) &amp; tổng tiền nhiên liệu · So sánh định mức{' '}
-                <strong className="font-mono text-slate-800">(A / (C - B)) × 100</strong> với {prevMonthLabel}
+                {lang === 'th' ? (
+                  <>
+                    กรอกเลขไมล์เริ่มต้น (B), สิ้นสุด (C), ปริมาณน้ำมันที่เติม (A) และค่าน้ำมันรวม · เปรียบเทียบอัตราสิ้นเปลือง{' '}
+                    <strong className="font-mono text-slate-800">(A / (C - B)) × 100</strong> กับ {prevMonthLabel}
+                  </>
+                ) : (
+                  <>
+                    Nhập km đầu (B), km cuối (C), số lít đổ (A) &amp; tổng tiền nhiên liệu · So sánh định mức{' '}
+                    <strong className="font-mono text-slate-800">(A / (C - B)) × 100</strong> với {prevMonthLabel}
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -403,14 +442,16 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {onChangeMonth && (
             <label className="inline-flex items-center gap-1.5 glass-input h-9 px-2.5 rounded-xl text-xs font-semibold text-slate-800">
-              <span className="text-[11px] text-slate-500 whitespace-nowrap">Tháng:</span>
+              <span className="text-[11px] text-slate-500 whitespace-nowrap">
+                {lang === 'th' ? 'เดือน:' : 'Tháng:'}
+              </span>
               <input
                 type="month"
                 value={summary.month}
                 onChange={(e) => {
                   if (e.target.value) onChangeMonth(e.target.value);
                 }}
-                aria-label="Chọn tháng theo dõi nhiên liệu"
+                aria-label={lang === 'th' ? 'เลือกเดือนติดตามน้ำมันเชื้อเพลิง' : 'Chọn tháng theo dõi nhiên liệu'}
                 className="bg-transparent font-mono font-bold text-xs text-slate-900 focus:outline-none"
               />
             </label>
@@ -424,7 +465,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                 chartMetric === 'norm' ? 'tab-3d-active' : 'tab-3d'
               }`}
             >
-              Định mức L/100km
+              {lang === 'th' ? 'อัตราสิ้นเปลือง ลิตร/100 กม.' : 'Định mức L/100km'}
             </button>
             <button
               type="button"
@@ -433,7 +474,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                 chartMetric === 'cost' ? 'tab-3d-active' : 'tab-3d'
               }`}
             >
-              Chi phí nhiên liệu
+              {lang === 'th' ? 'ค่าน้ำมันเชื้อเพลิง' : 'Chi phí nhiên liệu'}
             </button>
           </div>
 
@@ -443,7 +484,13 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl glass-tile text-xs font-bold text-blue-800 whitespace-nowrap touch-press"
           >
             <PencilLine className="w-3.5 h-3.5 shrink-0" />
-            {showInputTable ? 'Thu gọn bảng nhập' : 'Nhập số km & nhiên liệu'}
+            {showInputTable
+              ? lang === 'th'
+                ? 'ซ่อนตารางกรอกข้อมูล'
+                : 'Thu gọn bảng nhập'
+              : lang === 'th'
+              ? 'กรอกเลขไมล์และค่าน้ำมัน'
+              : 'Nhập số km & nhiên liệu'}
           </button>
         </div>
       </div>
@@ -452,10 +499,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
         <div className="glass-tile rounded-xl p-3.5 space-y-1">
           <div className="text-[11px] font-semibold text-slate-600">
-            Tổng chi phí nhiên liệu ({shortCur})
+            {t.fuel.totalFuelCostLabel} ({shortCur})
           </div>
           <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
-            {formatVND(summary.totalFuelCost)}
+            {formatVND(summary.totalFuelCost, lang)}
           </div>
           <div className="flex items-center gap-1.5 text-[11px]">
             {summary.fuelCostPctChange !== null && summary.prevTotalFuelCost > 0 ? (
@@ -476,23 +523,25 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                   <Minus className="w-3 h-3" />
                 )}
                 {summary.fuelCostPctChange > 0 ? '+' : ''}
-                {summary.fuelCostPctChange.toFixed(1)}% so với {shortPrev}
+                {summary.fuelCostPctChange.toFixed(1)}% {t.kpi.vsPrevLabel} {shortPrev}
               </span>
             ) : (
-              <span className="text-slate-500">So sánh với {prevMonthLabel}</span>
+              <span className="text-slate-500">
+                {lang === 'th' ? `เปรียบเทียบกับ ${prevMonthLabel}` : `So sánh với ${prevMonthLabel}`}
+              </span>
             )}
           </div>
         </div>
 
         <div className="glass-tile rounded-xl p-3.5 space-y-1">
           <div className="text-[11px] font-semibold text-slate-600">
-            Định mức bình quân đội xe
+            {t.fuel.avgNormLabel}
           </div>
           <div className="flex items-baseline gap-1.5">
             <span className="font-mono text-lg font-extrabold text-amber-700 tabular-nums">
               {summary.avgFleetNorm !== null ? formatFuelNorm(summary.avgFleetNorm) : '—'}
             </span>
-            <span className="text-xs font-bold text-slate-600">L/100km</span>
+            <span className="text-xs font-bold text-slate-600">{normUnitShort}</span>
           </div>
           <div className="text-[11px]">
             {summary.avgFleetNormDelta !== null ? (
@@ -506,14 +555,16 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                 }`}
               >
                 {summary.avgFleetNormDelta > 0.05
-                  ? `Tăng +${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} so với ${shortPrev}`
+                  ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
                   : summary.avgFleetNormDelta < -0.05
-                  ? `Giảm -${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} so với ${shortPrev}`
+                  ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(summary.avgFleetNormDelta))} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                  : lang === 'th'
+                  ? `คงที่เทียบกับ ${shortPrev}`
                   : `Ổn định so với ${shortPrev}`}
               </span>
             ) : (
               <span className="text-slate-500">
-                Công thức: (A / (C - B)) × 100
+                {t.fuel.formulaShort}
               </span>
             )}
           </div>
@@ -521,26 +572,32 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
         <div className="glass-tile rounded-xl p-3.5 space-y-1">
           <div className="text-[11px] font-semibold text-slate-600">
-            Tổng quãng đường (C - B)
+            {lang === 'th' ? 'ระยะทางวิ่งรวม (C - B)' : 'Tổng quãng đường (C - B)'}
           </div>
           <div className="font-mono text-lg font-extrabold text-blue-700 tabular-nums">
-            {summary.totalDistanceKm.toLocaleString('vi-VN')} km
+            {summary.totalDistanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
           </div>
           <div className="text-[11px] font-mono text-slate-600 tabular-nums">
-            Tổng xăng/dầu: <strong>{summary.totalFuelLiters.toLocaleString('vi-VN')}</strong> lít
+            {lang === 'th' ? 'ปริมาณน้ำมันรวม: ' : 'Tổng xăng/dầu: '}
+            <strong>{summary.totalFuelLiters.toLocaleString(numLocale)}</strong>{' '}
+            {lang === 'th' ? 'ลิตร' : 'lít'}
           </div>
         </div>
 
         <div className="glass-tile rounded-xl p-3.5 space-y-1">
           <div className="text-[11px] font-semibold text-slate-600">
-            Tiến độ nhập nhiên liệu tháng
+            {lang === 'th' ? 'ความคืบหน้าการกรอกข้อมูลน้ำมันรายเดือน' : 'Tiến độ nhập nhiên liệu tháng'}
           </div>
           <div className="font-mono text-lg font-extrabold text-slate-950 tabular-nums">
-            {summary.recordedVehicleCount}/{summary.totalVehicleCount} xe
+            {summary.recordedVehicleCount}/{summary.totalVehicleCount} {t.fuel.vehiclesUnit}
           </div>
           <div className="text-[11px] text-slate-600">
             {summary.recordedVehicleCount === summary.totalVehicleCount && summary.totalVehicleCount > 0
-              ? 'Đã đủ số liệu toàn đội xe'
+              ? lang === 'th'
+                ? 'บันทึกข้อมูลครบทั้งกองรถแล้ว'
+                : 'Đã đủ số liệu toàn đội xe'
+              : lang === 'th'
+              ? 'กรอกเลขไมล์เริ่มต้น-สิ้นสุดเพื่อคำนวณอัตโนมัติ'
               : 'Nhập km đầu - cuối để tự tính'}
           </div>
         </div>
@@ -553,12 +610,24 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
             <BarChart3 className="w-4 h-4 text-blue-600 shrink-0" />
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-950">
               {chartMetric === 'norm'
-                ? `Biểu đồ so sánh định mức tiêu thụ từng xe (${shortCur} vs ${shortPrev})`
+                ? lang === 'th'
+                  ? `กราฟเปรียบเทียบอัตราสิ้นเปลืองน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
+                  : `Biểu đồ so sánh định mức tiêu thụ từng xe (${shortCur} vs ${shortPrev})`
+                : lang === 'th'
+                ? `กราฟเปรียบเทียบค่าใช้จ่ายน้ำมันรายคัน (${shortCur} เทียบ ${shortPrev})`
                 : `Biểu đồ so sánh chi phí nhiên liệu từng xe (${shortCur} vs ${shortPrev})`}
             </h3>
           </div>
           <div className="text-[11px] font-mono text-slate-600 bg-white/75 px-2.5 py-1 rounded-lg border border-white/90">
-            VD: A=35L, B=3.000, C=3.500 → (35 / (3.500 - 3.000)) × 100 = <strong>7.0</strong> L/100km
+            {lang === 'th' ? (
+              <>
+                ตัวอย่าง: A=35 ลิตร, B=3,000, C=3,500 → (35 / (3,500 - 3,000)) × 100 = <strong>7.0</strong> ลิตร/100 กม.
+              </>
+            ) : (
+              <>
+                VD: A=35L, B=3.000, C=3.500 → (35 / (3.500 - 3.000)) × 100 = <strong>7.0</strong> L/100km
+              </>
+            )}
           </div>
         </div>
 
@@ -566,10 +635,14 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
           <div className="py-8 px-4 text-center rounded-xl bg-white/45 border border-dashed border-slate-300/80 space-y-1.5">
             <Gauge className="w-6 h-6 text-slate-400 mx-auto" />
             <div className="text-xs font-bold text-slate-800">
-              Chưa có dữ liệu km &amp; nhiên liệu cho {monthLabel}
+              {lang === 'th'
+                ? `ยังไม่มีข้อมูลระยะทางและน้ำมันสำหรับ ${monthLabel}`
+                : `Chưa có dữ liệu km & nhiên liệu cho ${monthLabel}`}
             </div>
             <div className="text-[11px] text-slate-600">
-              Nhập Km đầu (B), Km cuối (C), Lượng nhiên liệu (A) và Tổng chi phí ở bảng bên dưới để hiển thị biểu đồ so sánh.
+              {lang === 'th'
+                ? 'กรอกเลขไมล์เริ่มต้น (B), สิ้นสุด (C), ปริมาณน้ำมัน (A) และค่าใช้จ่ายรวมในตารางด้านล่างเพื่อแสดงกราฟเปรียบเทียบ'
+                : 'Nhập Km đầu (B), Km cuối (C), Lượng nhiên liệu (A) và Tổng chi phí ở bảng bên dưới để hiển thị biểu đồ so sánh.'}
             </div>
           </div>
         ) : (
@@ -587,7 +660,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                   tickFormatter={(v) =>
                     chartMetric === 'norm'
                       ? `${formatFuelNorm(Number(v))}`
-                      : formatCompactVND(Number(v))
+                      : formatCompactVND(Number(v), lang)
                   }
                 />
                 <Tooltip
@@ -600,33 +673,43 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                         <div className="font-mono font-extrabold text-slate-950">
                           {row.plate}{' '}
                           <span className="font-sans font-medium text-slate-600">
-                            · {row.driver}
+                            · {translateDriverLabel(row.driver, lang)}
                           </span>
                         </div>
                         <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] tabular-nums">
-                          <span className="text-slate-600">Định mức {shortCur}:</span>
+                          <span className="text-slate-600">
+                            {t.fuel.colNorm} {shortCur}:
+                          </span>
                           <strong className="font-mono text-right text-blue-700">
-                            {row.hasCurrentNorm ? `${formatFuelNorm(row.currentNorm)} L/100km` : '—'}
+                            {row.hasCurrentNorm ? `${formatFuelNorm(row.currentNorm)} ${normUnitShort}` : '—'}
                           </strong>
-                          <span className="text-slate-600">Định mức {shortPrev}:</span>
+                          <span className="text-slate-600">
+                            {t.fuel.colNorm} {shortPrev}:
+                          </span>
                           <strong className="font-mono text-right text-slate-700">
-                            {row.hasPrevNorm ? `${formatFuelNorm(row.prevNorm)} L/100km` : '—'}
+                            {row.hasPrevNorm ? `${formatFuelNorm(row.prevNorm)} ${normUnitShort}` : '—'}
                           </strong>
-                          <span className="text-slate-600">Quãng đường:</span>
+                          <span className="text-slate-600">{t.fuel.colDistance}:</span>
                           <strong className="font-mono text-right text-slate-900">
-                            {row.distanceKm.toLocaleString('vi-VN')} km
+                            {row.distanceKm.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
                           </strong>
-                          <span className="text-slate-600">Nhiên liệu (A):</span>
+                          <span className="text-slate-600">
+                            {lang === 'th' ? 'น้ำมัน (A):' : 'Nhiên liệu (A):'}
+                          </span>
                           <strong className="font-mono text-right text-slate-900">
-                            {row.fuelLiters.toLocaleString('vi-VN')} lít
+                            {row.fuelLiters.toLocaleString(numLocale)} {lang === 'th' ? 'ลิตร' : 'lít'}
                           </strong>
-                          <span className="text-slate-600">Chi phí {shortCur}:</span>
+                          <span className="text-slate-600">
+                            {lang === 'th' ? `ค่าน้ำมัน ${shortCur}:` : `Chi phí ${shortCur}:`}
+                          </span>
                           <strong className="font-mono text-right text-amber-700">
-                            {formatVND(row.currentCost)}
+                            {formatVND(row.currentCost, lang)}
                           </strong>
-                          <span className="text-slate-600">Chi phí {shortPrev}:</span>
+                          <span className="text-slate-600">
+                            {lang === 'th' ? `ค่าน้ำมัน ${shortPrev}:` : `Chi phí ${shortPrev}:`}
+                          </span>
                           <strong className="font-mono text-right text-slate-600">
-                            {formatVND(row.prevCost)}
+                            {formatVND(row.prevCost, lang)}
                           </strong>
                         </div>
                         {row.normDelta !== null && (
@@ -640,10 +723,10 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             }`}
                           >
                             {row.trend === 'up'
-                              ? `Tăng +${formatFuelNorm(Math.abs(row.normDelta))} L/100km so với ${shortPrev}`
+                              ? `${t.fuel.trendUp} +${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
                               : row.trend === 'down'
-                              ? `Giảm -${formatFuelNorm(Math.abs(row.normDelta))} L/100km so với ${shortPrev}`
-                              : `Không đổi so với ${shortPrev}`}
+                              ? `${t.fuel.trendDown} -${formatFuelNorm(Math.abs(row.normDelta))} ${normUnitShort} ${t.kpi.vsPrevLabel} ${shortPrev}`
+                              : `${t.fuel.trendFlat} ${t.kpi.vsPrevLabel} ${shortPrev}`}
                           </div>
                         )}
                       </div>
@@ -657,14 +740,22 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                   )}
                 />
                 <Bar
-                  name={chartMetric === 'norm' ? `Tháng trước (${shortPrev})` : `Chi phí ${shortPrev}`}
+                  name={
+                    chartMetric === 'norm'
+                      ? `${t.fuel.prevMonthShort} (${shortPrev})`
+                      : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortPrev}`
+                  }
                   dataKey={chartMetric === 'norm' ? 'prevNorm' : 'prevCost'}
                   fill="#94A3B8"
                   radius={[6, 6, 0, 0]}
                   barSize={22}
                 />
                 <Bar
-                  name={chartMetric === 'norm' ? `Tháng chọn (${shortCur})` : `Chi phí ${shortCur}`}
+                  name={
+                    chartMetric === 'norm'
+                      ? `${lang === 'th' ? 'เดือนที่เลือก' : 'Tháng chọn'} (${shortCur})`
+                      : `${lang === 'th' ? 'ค่าน้ำมัน' : 'Chi phí'} ${shortCur}`
+                  }
                   dataKey={chartMetric === 'norm' ? 'currentNorm' : 'currentCost'}
                   fill={chartMetric === 'norm' ? '#D97706' : '#2563EB'}
                   radius={[6, 6, 0, 0]}
@@ -681,13 +772,15 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-bold text-slate-900">
-              Nhập liệu km đầu - cuối, số lít &amp; chi phí nhiên liệu từng xe ({monthLabel})
+              {t.fuel.entryHeading} ({monthLabel})
             </div>
 
             <div className="flex items-center gap-2">
               {demoMode && (
                 <span className="text-[11px] font-semibold text-indigo-700 bg-indigo-50/90 border border-indigo-200 px-2.5 py-1 rounded-lg">
-                  Chế độ dữ liệu mẫu — Tắt dữ liệu mẫu để lưu lên Supabase
+                  {lang === 'th'
+                    ? 'โหมดข้อมูลตัวอย่าง — ปิดข้อมูลตัวอย่างเพื่อบันทึกลงฐานข้อมูล'
+                    : 'Chế độ dữ liệu mẫu — Tắt dữ liệu mẫu để lưu lên Supabase'}
                 </span>
               )}
               {!demoMode && dirtyVehicleIds.length > 0 && (
@@ -702,7 +795,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                   ) : (
                     <Save className="w-3.5 h-3.5" />
                   )}
-                  Lưu tất cả ({dirtyVehicleIds.length} xe)
+                  {t.fuel.saveAllBtn} ({dirtyVehicleIds.length} {t.fuel.vehiclesUnit})
                 </button>
               )}
             </div>
@@ -710,7 +803,9 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
           {summary.rows.length === 0 ? (
             <div className="glass-tile rounded-xl p-6 text-center text-xs text-slate-500">
-              Chưa có xe nào trong đội xe khớp bộ lọc hiện tại. Hãy thêm xe trong mục Đội xe &amp; Hồ sơ.
+              {lang === 'th'
+                ? 'ไม่พบรถในกองที่ตรงกับตัวกรองปัจจุบัน กรุณาเพิ่มรถในเมนู กองรถและทะเบียน'
+                : 'Chưa có xe nào trong đội xe khớp bộ lọc hiện tại. Hãy thêm xe trong mục Đội xe & Hồ sơ.'}
             </div>
           ) : (
             <>
@@ -744,7 +839,8 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             {row.vehicle.plate}
                           </div>
                           <div className="text-[11px] text-slate-600">
-                            {row.vehicle.driver_name} · {row.vehicle.type}
+                            {translateDriverLabel(row.vehicle.driver_name, lang)} ·{' '}
+                            {translateVehicleType(row.vehicle.type, lang)}
                           </div>
                         </button>
                         {renderTrendBadge(row)}
@@ -753,7 +849,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                       <div className="grid grid-cols-2 gap-2.5 text-xs">
                         <div>
                           <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
-                            Km đầu tháng (B)
+                            {lang === 'th' ? 'เลขไมล์ต้นเดือน (B)' : 'Km đầu tháng (B)'}
                           </label>
                           <input
                             type="text"
@@ -768,13 +864,13 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 startKm: sanitizeIntegerInput(e.target.value),
                               })
                             }
-                            placeholder="VD: 3000"
+                            placeholder={lang === 'th' ? 'เช่น 3000' : 'VD: 3000'}
                             className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
                           <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
-                            Km cuối tháng (C)
+                            {lang === 'th' ? 'เลขไมล์สิ้นเดือน (C)' : 'Km cuối tháng (C)'}
                           </label>
                           <input
                             type="text"
@@ -789,13 +885,13 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 endKm: sanitizeIntegerInput(e.target.value),
                               })
                             }
-                            placeholder="VD: 3500"
+                            placeholder={lang === 'th' ? 'เช่น 3500' : 'VD: 3500'}
                             className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
                           <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
-                            Lít đổ (A)
+                            {lang === 'th' ? 'ปริมาณน้ำมัน (A) ลิตร' : 'Lít đổ (A)'}
                           </label>
                           <input
                             type="text"
@@ -810,13 +906,13 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 fuelLiters: sanitizeDecimalInput(e.target.value),
                               })
                             }
-                            placeholder="VD: 35"
+                            placeholder={lang === 'th' ? 'เช่น 35' : 'VD: 35'}
                             className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
                         <div>
                           <label className="block text-[10.5px] font-semibold text-slate-600 mb-1">
-                            Tổng tiền nhiên liệu (đ)
+                            {t.fuel.colFuelCost}
                           </label>
                           <input
                             type="text"
@@ -831,7 +927,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 fuelCost: sanitizeIntegerInput(e.target.value),
                               })
                             }
-                            placeholder="VD: 850000"
+                            placeholder={lang === 'th' ? 'เช่น 850000' : 'VD: 850000'}
                             className="glass-input w-full h-9 px-2.5 rounded-lg font-mono text-xs font-bold text-slate-950 placeholder:text-slate-400/75 tabular-nums"
                           />
                         </div>
@@ -847,13 +943,18 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/70">
                         <div className="text-[11px] space-y-0.5 tabular-nums">
                           <div>
-                            Quãng đường: <strong className="font-mono">{dist.toLocaleString('vi-VN')} km</strong>
-                            {' · '}Chi phí: <strong className="font-mono">{formatCompactVND(cost)}</strong>
+                            {t.fuel.colDistance}:{' '}
+                            <strong className="font-mono">
+                              {dist.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
+                            </strong>
+                            {' · '}
+                            {lang === 'th' ? 'ค่าน้ำมัน:' : 'Chi phí:'}{' '}
+                            <strong className="font-mono">{formatCompactVND(cost, lang)}</strong>
                           </div>
                           <div>
-                            Định mức:{' '}
+                            {t.fuel.colNorm}:{' '}
                             <strong className="font-mono text-sm text-amber-700">
-                              {liveNorm !== null ? `${formatFuelNorm(liveNorm)} L/100km` : '—'}
+                              {liveNorm !== null ? `${formatFuelNorm(liveNorm)} ${normUnitShort}` : '—'}
                             </strong>
                             {row.prevNormPer100Km !== null && (
                               <span className="text-slate-500 ml-1">
@@ -880,7 +981,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                           ) : (
                             <Check className="w-3.5 h-3.5" />
                           )}
-                          {d.dirty ? 'Lưu' : 'Đã lưu'}
+                          {d.dirty ? t.fuel.saveBtn : t.fuel.savedBtn}
                         </button>
                       </div>
                     </div>
@@ -894,16 +995,20 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                   <table className="w-full min-w-[980px] text-left border-collapse text-xs">
                     <thead>
                       <tr className="border-b border-white/70 bg-white/55 text-[11px] font-semibold text-slate-600">
-                        <th className="py-2.5 px-3.5 whitespace-nowrap">Biển số &amp; Tài xế</th>
-                        <th className="py-2.5 px-2.5 whitespace-nowrap">Km đầu (B)</th>
-                        <th className="py-2.5 px-2.5 whitespace-nowrap">Km cuối (C)</th>
-                        <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Quãng đường</th>
-                        <th className="py-2.5 px-2.5 whitespace-nowrap">Xăng/dầu A (Lít)</th>
-                        <th className="py-2.5 px-2.5 whitespace-nowrap">Tổng tiền nhiên liệu (VNĐ)</th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Định mức ({shortCur})</th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Kỳ trước ({shortPrev})</th>
-                        <th className="py-2.5 px-3 whitespace-nowrap">So với tháng trước</th>
-                        <th className="py-2.5 px-3 text-right whitespace-nowrap">Lưu</th>
+                        <th className="py-2.5 px-3.5 whitespace-nowrap">{t.fuel.colPlateDriver}</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">{t.fuel.colStartKm}</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">{t.fuel.colEndKm}</th>
+                        <th className="py-2.5 px-2.5 text-right whitespace-nowrap">{t.fuel.colDistance}</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">{t.fuel.colLiters}</th>
+                        <th className="py-2.5 px-2.5 whitespace-nowrap">{t.fuel.colFuelCost}</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {t.fuel.colNorm} ({shortCur})
+                        </th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">
+                          {t.fuel.colPrevNorm} ({shortPrev})
+                        </th>
+                        <th className="py-2.5 px-3 whitespace-nowrap">{t.fuel.colComparePrev}</th>
+                        <th className="py-2.5 px-3 text-right whitespace-nowrap">{t.fuel.colSave}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200/60">
@@ -948,7 +1053,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                   {row.vehicle.plate}
                                 </div>
                                 <div className="text-[11px] text-slate-600 truncate max-w-[150px]">
-                                  {row.vehicle.driver_name}
+                                  {translateDriverLabel(row.vehicle.driver_name, lang)}
                                 </div>
                               </button>
                             </td>
@@ -968,7 +1073,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                   })
                                 }
                                 placeholder="3000"
-                                aria-label={`Km đầu tháng ${row.vehicle.plate}`}
+                                aria-label={`${t.fuel.colStartKm} ${row.vehicle.plate}`}
                                 className="glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
@@ -988,7 +1093,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                   })
                                 }
                                 placeholder="3500"
-                                aria-label={`Km cuối tháng ${row.vehicle.plate}`}
+                                aria-label={`${t.fuel.colEndKm} ${row.vehicle.plate}`}
                                 className={`glass-input w-24 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums ${
                                   err ? 'border-red-400! ring-1 ring-red-400/40' : ''
                                 }`}
@@ -1001,7 +1106,9 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                             </td>
 
                             <td className="py-2.5 px-2.5 text-right align-middle font-mono font-bold text-slate-800 tabular-nums whitespace-nowrap">
-                              {dist > 0 ? `${dist.toLocaleString('vi-VN')} km` : '—'}
+                              {dist > 0
+                                ? `${dist.toLocaleString(numLocale)} ${lang === 'th' ? 'กม.' : 'km'}`
+                                : '—'}
                             </td>
 
                             <td className="py-2.5 px-2.5 align-middle">
@@ -1019,7 +1126,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                   })
                                 }
                                 placeholder="35"
-                                aria-label={`Số lít đổ ${row.vehicle.plate}`}
+                                aria-label={`${t.fuel.colLiters} ${row.vehicle.plate}`}
                                 className="glass-input w-20 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
@@ -1039,7 +1146,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                   })
                                 }
                                 placeholder="850000"
-                                aria-label={`Chi phí nhiên liệu ${row.vehicle.plate}`}
+                                aria-label={`${t.fuel.colFuelCost} ${row.vehicle.plate}`}
                                 className="glass-input w-28 h-8 px-2 rounded-lg font-mono text-xs font-semibold text-slate-950 placeholder:text-slate-400/75 text-right tabular-nums"
                               />
                             </td>
@@ -1049,7 +1156,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 <span className="inline-flex items-baseline gap-1 font-mono font-extrabold text-sm text-amber-700 tabular-nums">
                                   {formatFuelNorm(liveNorm)}
                                   <span className="text-[10px] font-semibold text-slate-500">
-                                    L/100km
+                                    {normUnitShort}
                                   </span>
                                 </span>
                               ) : (
@@ -1059,7 +1166,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
 
                             <td className="py-2.5 px-3 text-right align-middle whitespace-nowrap font-mono text-slate-600 tabular-nums">
                               {row.prevNormPer100Km !== null
-                                ? `${formatFuelNorm(row.prevNormPer100Km)} L`
+                                ? `${formatFuelNorm(row.prevNormPer100Km)} ${lang === 'th' ? 'ล.' : 'L'}`
                                 : '—'}
                             </td>
 
@@ -1090,7 +1197,7 @@ export const FuelConsumptionSection: React.FC<FuelConsumptionSectionProps> = ({
                                 ) : (
                                   <Check className="w-3.5 h-3.5" />
                                 )}
-                                {d.dirty ? 'Lưu' : 'Đã lưu'}
+                                {d.dirty ? t.fuel.saveBtn : t.fuel.savedBtn}
                               </button>
                             </td>
                           </tr>

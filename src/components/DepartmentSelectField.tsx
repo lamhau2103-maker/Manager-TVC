@@ -4,6 +4,8 @@ import {
   CUSTOM_DEPARTMENT_VALUE,
   MAX_DEPARTMENT_LENGTH,
 } from '../utils/departments';
+import { useLanguage } from '../contexts/LanguageContext';
+import { translateDepartment } from '../i18n/translations';
 
 interface DepartmentSelectFieldProps {
   options: string[];
@@ -28,6 +30,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
   onCustomChange,
   onCancelCustom,
 }) => {
+  const { lang } = useLanguage();
   const isCustomMode = selectedValue === CUSTOM_DEPARTMENT_VALUE;
   const customInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -53,16 +56,26 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
   const filteredOptions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return options;
-    return options.filter((o) => o.toLowerCase().includes(q));
-  }, [options, searchQuery]);
+    return options.filter(
+      (o) =>
+        o.toLowerCase().includes(q) ||
+        translateDepartment(o, lang).toLowerCase().includes(q)
+    );
+  }, [options, searchQuery, lang]);
 
   const inputHeight = compact
     ? 'min-h-[44px] sm:min-h-[36px] px-2.5 rounded-lg'
     : 'min-h-[44px] sm:min-h-[40px] px-3 rounded-xl';
 
   const displayLabel = isCustomMode
-    ? '+ Thêm tự điền...'
-    : selectedValue || '-- Chọn bộ phận / khu vực --';
+    ? lang === 'th'
+      ? '+ กรอกชื่อแผนกเอง...'
+      : '+ Thêm tự điền...'
+    : selectedValue
+    ? translateDepartment(selectedValue, lang)
+    : lang === 'th'
+    ? '-- เลือกแผนก / พื้นที่ --'
+    : '-- Chọn bộ phận / khu vực --';
 
   return (
     <div ref={containerRef} className="relative">
@@ -71,7 +84,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
           compact ? 'text-[11px] text-slate-600' : 'text-xs text-slate-700'
         }`}
       >
-        Bộ phận / khu vực *
+        {lang === 'th' ? 'แผนก / พื้นที่ *' : 'Bộ phận / khu vực *'}
       </label>
 
       <button
@@ -103,7 +116,9 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Tìm bộ phận / khu vực..."
+                  placeholder={
+                    lang === 'th' ? 'ค้นหาแผนก / พื้นที่...' : 'Tìm bộ phận / khu vực...'
+                  }
                   className="glass-input w-full min-h-[38px] pl-8 pr-2.5 rounded-lg text-xs text-slate-900"
                 />
               </div>
@@ -125,7 +140,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
                     active ? 'bg-blue-50 text-blue-800 font-bold' : 'text-slate-800 hover:bg-slate-50'
                   }`}
                 >
-                  <span className="break-words">{dept}</span>
+                  <span className="break-words">{translateDepartment(dept, lang)}</span>
                   {active && <Check className="w-4 h-4 text-blue-600 shrink-0" />}
                 </button>
               );
@@ -143,7 +158,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
               }`}
             >
               <Plus className="w-4 h-4 shrink-0" />
-              <span>+ Thêm tự điền...</span>
+              <span>{lang === 'th' ? '+ กรอกชื่อแผนกเอง...' : '+ Thêm tự điền...'}</span>
             </button>
           </div>
         </div>
@@ -153,7 +168,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
         <div className="mt-2 p-2.5 rounded-xl bg-white/65 border border-blue-200/80 space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <label className="text-[11px] font-semibold text-slate-700">
-              Nhập tên bộ phận / khu vực
+              {lang === 'th' ? 'กรอกชื่อแผนก / พื้นที่' : 'Nhập tên bộ phận / khu vực'}
             </label>
             <span className="font-mono text-[10px] text-slate-400 tabular-nums">
               {customValue.length}/{MAX_DEPARTMENT_LENGTH}
@@ -167,7 +182,11 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
               value={customValue}
               disabled={disabled}
               onChange={(e) => onCustomChange(e.target.value)}
-              placeholder="VD: Kho Trung Chuyển Long An..."
+              placeholder={
+                lang === 'th'
+                  ? 'เช่น คลังสินค้าหลงอัน...'
+                  : 'VD: Kho Trung Chuyển Long An...'
+              }
               className={`glass-input flex-1 text-xs text-slate-900 min-h-[44px] sm:min-h-[36px] px-3 rounded-xl ${
                 error ? 'border-red-400! ring-2 ring-red-500/15' : 'border-blue-300!'
               }`}
@@ -178,7 +197,7 @@ export const DepartmentSelectField: React.FC<DepartmentSelectFieldProps> = ({
               onClick={onCancelCustom}
               className="px-3 min-h-[44px] sm:min-h-[36px] rounded-xl glass-tile text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-white/85 whitespace-nowrap shrink-0 transition-colors"
             >
-              Hủy
+              {lang === 'th' ? 'ยกเลิก' : 'Hủy'}
             </button>
           </div>
         </div>

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { AuditLogEntry, Vehicle } from '../types';
 import { formatDateTimeVN } from '../utils/format';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface SettingsAuditViewProps {
   auditLogs: AuditLogEntry[];
@@ -43,6 +44,7 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
   onRefreshFleet,
   onNotify,
 }) => {
+  const { lang } = useLanguage();
   const [filterAction, setFilterAction] = useState<'ALL' | AuditLogEntry['action']>('ALL');
 
   // Admin-only 2-step purge all vehicles + maintenance tickets
@@ -73,7 +75,11 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
       if (errors.length > 0) {
         setPurgeError(errors[0]);
       } else {
-        onNotify?.('Đã xóa toàn bộ xe và phiếu bảo dưỡng trên Supabase.');
+        onNotify?.(
+          lang === 'th'
+            ? 'ลบข้อมูลรถและใบแจ้งซ่อมทั้งหมดบน Supabase เรียบร้อยแล้ว'
+            : 'Đã xóa toàn bộ xe và phiếu bảo dưỡng trên Supabase.'
+        );
       }
     } finally {
       setPurgingAll(false);
@@ -86,10 +92,10 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
       : auditLogs.filter((l) => l.action === filterAction);
 
   const actionMeta: Record<AuditLogEntry['action'], { label: string; color: string }> = {
-    CREATE: { label: 'Thêm mới', color: 'text-emerald-700' },
-    UPDATE: { label: 'Cập nhật', color: 'text-blue-700' },
-    DELETE: { label: 'Xóa', color: 'text-red-700' },
-    IMPORT: { label: 'Nhập Excel', color: 'text-indigo-700' },
+    CREATE: { label: lang === 'th' ? 'เพิ่มใหม่' : 'Thêm mới', color: 'text-emerald-700' },
+    UPDATE: { label: lang === 'th' ? 'อัปเดต' : 'Cập nhật', color: 'text-blue-700' },
+    DELETE: { label: lang === 'th' ? 'ลบข้อมูล' : 'Xóa', color: 'text-red-700' },
+    IMPORT: { label: lang === 'th' ? 'นำเข้า Excel' : 'Nhập Excel', color: 'text-indigo-700' },
   };
 
   return (
@@ -101,10 +107,14 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
             <Database className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
             <div className="min-w-0">
               <h3 className="fluid-section-title font-bold text-slate-900">
-                Nguồn dữ liệu &amp; Kiến trúc 3 bảng quan hệ
+                {lang === 'th'
+                  ? 'แหล่งข้อมูลและโครงสร้าง 3 ตารางเชื่อมโยง'
+                  : 'Nguồn dữ liệu & Kiến trúc 3 bảng quan hệ'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                Đồng bộ dữ liệu thời gian thực trực tiếp trên Supabase Realtime giữa mọi thiết bị
+                {lang === 'th'
+                  ? 'ซิงค์ข้อมูลแบบเรียลไทม์โดยตรงผ่าน Supabase Realtime ระหว่างทุกอุปกรณ์'
+                  : 'Đồng bộ dữ liệu thời gian thực trực tiếp trên Supabase Realtime giữa mọi thiết bị'}
               </p>
             </div>
           </div>
@@ -117,7 +127,9 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {vehicleCount}
               </div>
-              <div className="text-[11px] text-slate-500">hồ sơ xe</div>
+              <div className="text-[11px] text-slate-500">
+                {lang === 'th' ? 'ทะเบียนรถ' : 'hồ sơ xe'}
+              </div>
             </div>
             <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
               <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
@@ -126,7 +138,9 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {orderCount}
               </div>
-              <div className="text-[11px] text-slate-500">phiếu bảo dưỡng</div>
+              <div className="text-[11px] text-slate-500">
+                {lang === 'th' ? 'ใบแจ้งซ่อมบำรุง' : 'phiếu bảo dưỡng'}
+              </div>
             </div>
             <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
               <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
@@ -135,16 +149,22 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {itemCount}
               </div>
-              <div className="text-[11px] text-slate-500">hạng mục (gắn PO)</div>
+              <div className="text-[11px] text-slate-500">
+                {lang === 'th' ? 'รายการย่อย (ระบุ PO)' : 'hạng mục (gắn PO)'}
+              </div>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
           <div>
-            <h3 className="fluid-section-title font-bold text-slate-900">Thao tác dữ liệu</h3>
+            <h3 className="fluid-section-title font-bold text-slate-900">
+              {lang === 'th' ? 'เครื่องมือจัดการข้อมูล' : 'Thao tác dữ liệu'}
+            </h3>
             <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              Nhập hàng loạt từ Excel/CSV (UPSERT) hoặc xuất sao lưu dữ liệu ra Excel.
+              {lang === 'th'
+                ? 'นำเข้าข้อมูลจำนวนมากจาก Excel/CSV (UPSERT) หรือส่งออกไฟล์สำรองข้อมูลเป็น Excel'
+                : 'Nhập hàng loạt từ Excel/CSV (UPSERT) hoặc xuất sao lưu dữ liệu ra Excel.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +174,7 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors touch-press"
             >
               <Upload className="w-3.5 h-3.5" />
-              Nhập Excel / CSV
+              {lang === 'th' ? 'นำเข้า Excel / CSV' : 'Nhập Excel / CSV'}
             </button>
             <button
               type="button"
@@ -162,7 +182,7 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors touch-press"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
-              Xuất sao lưu Excel
+              {lang === 'th' ? 'ส่งออกไฟล์สำรอง Excel' : 'Xuất sao lưu Excel'}
             </button>
             {isAdmin && vehicles.length > 0 && (
               <button
@@ -178,22 +198,26 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
                 {purgingAll ? (
                   <>
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Đang xóa...
+                    {lang === 'th' ? 'กำลังลบ...' : 'Đang xóa...'}
                   </>
                 ) : purgeConfirmStep === 2 ? (
                   <>
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Xác nhận lần 2: Xóa sạch ngay
+                    {lang === 'th'
+                      ? 'ยืนยันครั้งที่ 2: ลบทั้งหมดทันที'
+                      : 'Xác nhận lần 2: Xóa sạch ngay'}
                   </>
                 ) : purgeConfirmStep === 1 ? (
                   <>
                     <AlertTriangle className="w-3.5 h-3.5" />
-                    Bấm tiếp để xác nhận xóa tất cả
+                    {lang === 'th'
+                      ? 'คลิกอีกครั้งเพื่อยืนยันการลบทั้งหมด'
+                      : 'Bấm tiếp để xác nhận xóa tất cả'}
                   </>
                 ) : (
                   <>
                     <Trash2 className="w-3.5 h-3.5" />
-                    Xóa toàn bộ xe &amp; phiếu
+                    {lang === 'th' ? 'ลบรถและใบแจ้งซ่อมทั้งหมด' : 'Xóa toàn bộ xe & phiếu'}
                   </>
                 )}
               </button>
@@ -202,14 +226,16 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
           {purgeConfirmStep > 0 && !purgingAll && (
             <div className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-red-50/90 border border-red-200 text-[11px] font-semibold text-red-800">
               <span>
-                Thao tác này sẽ xóa vĩnh viễn toàn bộ {vehicles.length} xe và {orderCount} phiếu bảo dưỡng trên Supabase.
+                {lang === 'th'
+                  ? `การดำเนินการนี้จะลบรถทั้งหมด ${vehicles.length} คัน และใบแจ้งซ่อม ${orderCount} ใบบน Supabase อย่างถาวร`
+                  : `Thao tác này sẽ xóa vĩnh viễn toàn bộ ${vehicles.length} xe và ${orderCount} phiếu bảo dưỡng trên Supabase.`}
               </span>
               <button
                 type="button"
                 onClick={() => setPurgeConfirmStep(0)}
                 className="px-2.5 py-1 rounded-lg bg-white text-slate-700 border border-slate-200 shrink-0"
               >
-                Hủy
+                {lang === 'th' ? 'ยกเลิก' : 'Hủy'}
               </button>
             </div>
           )}
@@ -228,10 +254,12 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
             <History className="w-4.5 h-4.5 text-blue-600 shrink-0 mt-0.5" />
             <div>
               <h3 className="fluid-section-title font-bold text-slate-900">
-                Nhật ký thay đổi (Audit Log)
+                {lang === 'th' ? 'บันทึกประวัติการเปลี่ยนแปลง (Audit Log)' : 'Nhật ký thay đổi (Audit Log)'}
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Ghi nhận tự động mọi thao tác thêm, sửa, xóa phiếu, gán PO, định mức nhiên liệu và nhập Excel
+                {lang === 'th'
+                  ? 'บันทึกอัตโนมัติทุกการเพิ่ม แก้ไข ลบใบซ่อม ระบุ PO อัตราสิ้นเปลืองน้ำมัน และนำเข้า Excel'
+                  : 'Ghi nhận tự động mọi thao tác thêm, sửa, xóa phiếu, gán PO, định mức nhiên liệu và nhập Excel'}
               </p>
             </div>
           </div>
@@ -240,11 +268,11 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
             <div className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl glass-segment min-w-max">
               {(
                 [
-                  { id: 'ALL', label: 'Tất cả' },
-                  { id: 'CREATE', label: 'Thêm mới' },
-                  { id: 'UPDATE', label: 'Cập nhật' },
-                  { id: 'DELETE', label: 'Xóa' },
-                  { id: 'IMPORT', label: 'Nhập Excel' },
+                  { id: 'ALL', label: lang === 'th' ? 'ทั้งหมด' : 'Tất cả' },
+                  { id: 'CREATE', label: lang === 'th' ? 'เพิ่มใหม่' : 'Thêm mới' },
+                  { id: 'UPDATE', label: lang === 'th' ? 'อัปเดต' : 'Cập nhật' },
+                  { id: 'DELETE', label: lang === 'th' ? 'ลบข้อมูล' : 'Xóa' },
+                  { id: 'IMPORT', label: lang === 'th' ? 'นำเข้า Excel' : 'Nhập Excel' },
                 ] as const
               ).map((t) => (
                 <button
@@ -268,7 +296,7 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
         <div className="md:hidden divide-y divide-slate-200/60">
           {visibleLogs.length === 0 ? (
             <div className="py-8 px-4 text-center text-xs text-slate-500">
-              Chưa có thao tác nào
+              {lang === 'th' ? 'ยังไม่มีรายการบันทึก' : 'Chưa có thao tác nào'}
             </div>
           ) : (
             visibleLogs.map((log) => (
@@ -298,18 +326,28 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
           <table className="w-full min-w-[700px] text-left border-collapse text-xs">
             <thead>
               <tr className="border-b border-slate-200/80 bg-slate-50/75 text-[11px] font-semibold text-slate-500">
-                <th className="sticky-col-left-head py-3 px-4 whitespace-nowrap">Thời gian</th>
-                <th className="py-3 px-3 whitespace-nowrap">Người thực hiện</th>
-                <th className="py-3 px-3 whitespace-nowrap">Thao tác</th>
-                <th className="py-3 px-3">Nội dung thay đổi</th>
-                <th className="py-3 px-4">Chi tiết</th>
+                <th className="sticky-col-left-head py-3 px-4 whitespace-nowrap">
+                  {lang === 'th' ? 'วัน-เวลา' : 'Thời gian'}
+                </th>
+                <th className="py-3 px-3 whitespace-nowrap">
+                  {lang === 'th' ? 'ผู้ดำเนินการ' : 'Người thực hiện'}
+                </th>
+                <th className="py-3 px-3 whitespace-nowrap">
+                  {lang === 'th' ? 'การทำงาน' : 'Thao tác'}
+                </th>
+                <th className="py-3 px-3">
+                  {lang === 'th' ? 'รายละเอียดการเปลี่ยนแปลง' : 'Nội dung thay đổi'}
+                </th>
+                <th className="py-3 px-4">
+                  {lang === 'th' ? 'หมายเหตุเพิ่มเติม' : 'Chi tiết'}
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200/60">
               {visibleLogs.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-500">
-                    Chưa có thao tác nào
+                    {lang === 'th' ? 'ยังไม่มีรายการบันทึก' : 'Chưa có thao tác nào'}
                   </td>
                 </tr>
               ) : (

@@ -23,7 +23,16 @@ import {
 import { AppPage, DashboardBlockId, EnrichedOrder, GlobalFilters, Vehicle } from './types';
 import { useFleetStore } from './store/useFleetStore';
 import { useAuth } from './contexts/AuthContext';
+import { useLanguage } from './contexts/LanguageContext';
+import {
+  translateAction,
+  translateCategory,
+  translateDepartment,
+  translateServiceType,
+  translateVehicleType,
+} from './i18n/translations';
 import { LoginLamp } from './components/LoginLamp';
+import { LanguageSwitcher } from './components/LanguageSwitcher';
 import {
   buildActionByCategory,
   buildCategoryBreakdown,
@@ -88,30 +97,8 @@ function createDefaultFilters(): GlobalFilters {
   };
 }
 
-const NAV_ITEMS: Array<{
-  id: AppPage;
-  label: string;
-  shortLabel: string;
-  icon: React.FC<{ className?: string }>;
-}> = [
-  { id: 'dashboard', label: 'Tổng quan', shortLabel: 'Tổng quan', icon: LayoutDashboard },
-  { id: 'orders', label: 'Phiếu bảo dưỡng', shortLabel: 'Phiếu BD', icon: ClipboardList },
-  { id: 'vehicles', label: 'Đội xe & Hồ sơ', shortLabel: 'Đội xe', icon: Truck },
-  { id: 'po', label: 'Theo dõi PO', shortLabel: 'Theo dõi', icon: Receipt },
-  { id: 'settings', label: 'Cài đặt & Nhật ký', shortLabel: 'Cài đặt', icon: Settings },
-];
-
 const COMPANY_LOGO_SRC =
   '/assets/aistudio/23-logo-thai-viet-corporation-removebg-preview__1__370dbc13.png';
-
-const DASHBOARD_BLOCK_LABELS: Record<DashboardBlockId, string> = {
-  kpi_summary: '4 thẻ chỉ số KPI tổng quan',
-  monthly_status: 'THÔNG TIN DỮ LIỆU TRONG THÁNG',
-  fuel_overview: 'Định mức nhiên liệu & km vận hành',
-  alerts: 'Góc Cảnh Báo Khẩn',
-  charts: 'Biểu đồ phân tích chi tiết',
-  orders_table: 'Bảng chi tiết phiếu bảo dưỡng',
-};
 
 const VALID_APP_PAGES: AppPage[] = ['dashboard', 'orders', 'vehicles', 'po', 'settings'];
 
@@ -135,6 +122,11 @@ function resolveInitialPageFromUrl(isAdmin: boolean): AppPage {
 
 function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   const { user, profile, isAdmin, displayName, syncVehiclesForAuth } = useAuth();
+  const { lang, t, fmt } = useLanguage();
+  const uiDisplayName =
+    lang === 'th' && displayName === 'Quản Trị Viên / Điều Phối'
+      ? 'ผู้ดูแลระบบ / ผู้ประสานงาน'
+      : displayName;
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -142,6 +134,24 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
       setToastMsg((curr) => (curr === msg ? null : curr));
     }, 3600);
   }, []);
+
+  const navItems = useMemo<
+    Array<{
+      id: AppPage;
+      label: string;
+      shortLabel: string;
+      icon: React.FC<{ className?: string }>;
+    }>
+  >(
+    () => [
+      { id: 'dashboard', label: t.nav.overview, shortLabel: t.nav.mobileOverview, icon: LayoutDashboard },
+      { id: 'orders', label: t.nav.orders, shortLabel: t.nav.mobileOrders, icon: ClipboardList },
+      { id: 'vehicles', label: t.nav.vehicles, shortLabel: t.nav.mobileVehicles, icon: Truck },
+      { id: 'po', label: t.nav.po, shortLabel: t.nav.mobilePo, icon: Receipt },
+      { id: 'settings', label: t.nav.settings, shortLabel: t.nav.mobileSettings, icon: Settings },
+    ],
+    [t]
+  );
 
   const store = useFleetStore({
     actorName: displayName,
@@ -297,8 +307,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     };
   }, [demoMode, store.vehicles, store.orders, store.items, filters.selectedMonth]);
 
-  const currentRange = useMemo(() => resolveDateRange(filters), [filters]);
-  const prevRange = useMemo(() => resolvePreviousRange(filters), [filters]);
+  const currentRange = useMemo(() => resolveDateRange(filters, lang), [filters, lang]);
+  const prevRange = useMemo(() => resolvePreviousRange(filters, lang), [filters, lang]);
 
   const currentFiltered = useMemo(
     () =>
@@ -352,9 +362,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         activeDataset.vehicles,
         activeDataset.orders,
         activeDataset.items,
-        filters
+        filters,
+        lang
       ),
-    [activeDataset.vehicles, activeDataset.orders, activeDataset.items, filters]
+    [activeDataset.vehicles, activeDataset.orders, activeDataset.items, filters, lang]
   );
 
   const alerts = useMemo(
@@ -364,7 +375,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         activeDataset.orders,
         activeDataset.items,
         currentFiltered.orders,
-        currentRange.label
+        currentRange.label,
+        lang
       ),
     [
       activeDataset.vehicles,
@@ -372,6 +384,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
       activeDataset.items,
       currentFiltered.orders,
       currentRange.label,
+      lang,
     ]
   );
 
@@ -406,16 +419,20 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     [currentYearMonth]
   );
   const monthlyStatusTitle = useMemo(
-    () => getCurrentMonthStatusTitle(liveNow),
-    [liveNow]
+    () => getCurrentMonthStatusTitle(liveNow, lang),
+    [liveNow, lang]
   );
 
   const dashboardBlockLabels = useMemo<Record<DashboardBlockId, string>>(
     () => ({
-      ...DASHBOARD_BLOCK_LABELS,
+      kpi_summary: t.displayCustomize.blocks.kpi_summary.label,
       monthly_status: monthlyStatusTitle,
+      fuel_overview: t.displayCustomize.blocks.fuel_overview.label,
+      alerts: t.displayCustomize.blocks.alerts.label,
+      charts: t.displayCustomize.blocks.charts.label,
+      orders_table: t.displayCustomize.blocks.orders_table.label,
     }),
-    [monthlyStatusTitle]
+    [monthlyStatusTitle, t]
   );
 
   const currentMonthFiltered = useMemo(
@@ -459,8 +476,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   );
 
   const poData = useMemo(
-    () => buildPoBreakdown(currentFiltered.items),
-    [currentFiltered.items]
+    () => buildPoBreakdown(currentFiltered.items, lang),
+    [currentFiltered.items, lang]
   );
 
   const recurringItems = useMemo(
@@ -486,68 +503,71 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     if (filters.plateKey) {
       chips.push({
         key: 'plate',
-        label: `Biển số: ${filters.plateKey}`,
+        label: `${t.filters.plateLabel}: ${filters.plateKey}`,
         clear: () => updateFilters({ plateKey: '' }),
       });
     }
     if (filters.category) {
       chips.push({
         key: 'cat',
-        label: `Nhóm: ${filters.category}`,
+        label: `${t.ordersTable.categoryLabel}: ${translateCategory(filters.category, lang)}`,
         clear: () => updateFilters({ category: '' }),
       });
     }
     if (filters.poNumber) {
       chips.push({
         key: 'po',
-        label: filters.poNumber === '__MISSING__' ? 'PO: Thiếu số PO' : `PO: ${filters.poNumber}`,
+        label:
+          filters.poNumber === '__MISSING__'
+            ? `PO: ${t.filters.missingPoOption}`
+            : `PO: ${filters.poNumber}`,
         clear: () => updateFilters({ poNumber: '' }),
       });
     }
     if (filters.serviceType) {
       chips.push({
         key: 'stype',
-        label: `Loại BD: ${filters.serviceType}`,
+        label: `${t.filters.serviceTypeLabel}: ${translateServiceType(filters.serviceType, lang)}`,
         clear: () => updateFilters({ serviceType: '' }),
       });
     }
     if (filters.action) {
       chips.push({
         key: 'action',
-        label: `Hành động: ${filters.action}`,
+        label: `${t.filters.actionLabel}: ${translateAction(filters.action, lang)}`,
         clear: () => updateFilters({ action: '' }),
       });
     }
     if (filters.garage) {
       chips.push({
         key: 'garage',
-        label: `Gara: ${filters.garage}`,
+        label: `${t.filters.garageLabel}: ${filters.garage}`,
         clear: () => updateFilters({ garage: '' }),
       });
     }
     if (filters.department) {
       chips.push({
         key: 'dept',
-        label: `Bộ phận: ${filters.department}`,
+        label: `${t.filters.deptLabel}: ${translateDepartment(filters.department, lang)}`,
         clear: () => updateFilters({ department: '' }),
       });
     }
     if (filters.vehicleType) {
       chips.push({
         key: 'vtype',
-        label: `Loại xe: ${filters.vehicleType}`,
+        label: `${t.filters.typeLabel}: ${translateVehicleType(filters.vehicleType, lang)}`,
         clear: () => updateFilters({ vehicleType: '' }),
       });
     }
     if (filters.searchQuery.trim()) {
       chips.push({
         key: 'q',
-        label: `Từ khóa: "${filters.searchQuery.trim()}"`,
+        label: `${lang === 'th' ? 'คำค้นหา' : 'Từ khóa'}: "${filters.searchQuery.trim()}"`,
         clear: () => updateFilters({ searchQuery: '' }),
       });
     }
     return chips;
-  }, [filters]);
+  }, [filters, lang, t]);
 
   // ==================== HANDLERS ====================
   const openVehicleProfile = (vehicleId: string, plate?: string) => {
@@ -575,7 +595,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
   const openNewOrder = (vehId?: string | null) => {
     if (demoMode) {
-      showToast('Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu trước khi lập phiếu mới.');
+      showToast(
+        lang === 'th'
+          ? 'กำลังเปิดโหมดข้อมูลตัวอย่าง — กรุณาปิดข้อมูลตัวอย่างก่อนสร้างใบแจ้งซ่อมใหม่'
+          : 'Đang bật Chế độ dữ liệu mẫu — vui lòng tắt dữ liệu mẫu trước khi lập phiếu mới.'
+      );
       return;
     }
     setPreselectedVehicleId(vehId ?? null);
@@ -603,7 +627,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
   const handleExportExcel = () => {
     exportReportToExcel(currentRange.label, currentFiltered.orders, activeDataset.vehicles);
-    showToast(`Đã xuất file Excel báo cáo ${currentRange.label}.`);
+    showToast(fmt(t.toasts.excelExported, { period: currentRange.label }));
   };
 
   const handleExportPdf = () => {
@@ -617,9 +641,9 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
   const visibleNavItems = isAdmin
     ? effectiveAdminMode
-      ? NAV_ITEMS
-      : NAV_ITEMS.filter((item) => !store.hiddenReportTabs.includes(item.id))
-    : NAV_ITEMS.filter(
+      ? navItems
+      : navItems.filter((item) => !store.hiddenReportTabs.includes(item.id))
+    : navItems.filter(
         (item) =>
           item.id !== 'dashboard' &&
           item.id !== 'settings' &&
@@ -653,7 +677,13 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   // Strictly guarded admin-only vehicle creation handlers
   const handleGuardedAddVehicle: typeof store.addVehicle = (payload) => {
     if (!isAdmin) {
-      return { ok: false, error: 'Chỉ Admin mới có quyền thêm xe mới.' };
+      return {
+        ok: false,
+        error:
+          lang === 'th'
+            ? 'เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถเพิ่มรถใหม่ได้'
+            : 'Chỉ Admin mới có quyền thêm xe mới.',
+      };
     }
     return store.addVehicle(payload);
   };
@@ -687,7 +717,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
       {/* Tablet Collapsed Icon-Only Rail (768px - 1023px) — Deep Navy Glass */}
       <aside
-        aria-label="Thanh điều hướng thu gọn"
+        aria-label={lang === 'th' ? 'แถบนำทางแบบย่อ' : 'Thanh điều hướng thu gọn'}
         className="hidden md:flex lg:hidden flex-col w-[76px] shrink-0 glass-sidebar text-slate-200 no-print relative z-20"
       >
         <div className="sticky top-0 h-[100dvh] py-4 px-2.5 flex flex-col items-center justify-between">
@@ -706,8 +736,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
             <button
               type="button"
               onClick={() => setTabletDrawerOpen(true)}
-              title="Mở rộng thanh điều hướng"
-              aria-label="Mở rộng thanh điều hướng"
+              title={lang === 'th' ? 'ขยายแถบนำทาง' : 'Mở rộng thanh điều hướng'}
+              aria-label={lang === 'th' ? 'ขยายแถบนำทาง' : 'Mở rộng thanh điều hướng'}
               className="w-11 h-11 rounded-xl bg-white/8 border border-white/15 text-slate-200 hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors touch-press"
             >
               <PanelLeftOpen className="w-5 h-5" />
@@ -715,7 +745,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
             <div className="w-8 h-px bg-white/12" />
 
-            <nav aria-label="Điều hướng máy tính bảng" className="flex flex-col items-center gap-2 w-full">
+            <nav
+              aria-label={lang === 'th' ? 'การนำทางบนแท็บเล็ต' : 'Điều hướng máy tính bảng'}
+              className="flex flex-col items-center gap-2 w-full"
+            >
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
@@ -756,8 +789,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <button
                 type="button"
                 onClick={() => setImportModalOpen(true)}
-                title="Nhập Excel / CSV (UPSERT)"
-                aria-label="Nhập Excel / CSV"
+                title={`${t.header.importExcel} / CSV (UPSERT)`}
+                aria-label={`${t.header.importExcel} / CSV`}
                 className="w-11 h-11 rounded-xl bg-white/8 border border-white/15 text-slate-200 hover:text-white hover:bg-white/15 flex items-center justify-center transition-colors touch-press"
               >
                 <Upload className="w-4.5 h-4.5" />
@@ -768,8 +801,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               onClick={() => {
                 onLogout();
               }}
-              title="Đăng xuất"
-              aria-label="Đăng xuất"
+              title={t.header.logout}
+              aria-label={t.header.logout}
               className="w-11 h-11 rounded-xl bg-white/6 border border-white/12 text-slate-300 hover:text-red-300 hover:bg-red-500/20 flex items-center justify-center transition-colors touch-press"
             >
               <LogOut className="w-4.5 h-4.5" />
@@ -799,7 +832,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   THAI VIET CORPORATION
                 </div>
                 <div className="text-[11px] font-medium text-blue-200/75 truncate mt-0.5">
-                  Quản Lý Bảo Dưỡng Đội Xe
+                  {t.appSubtitle}
                 </div>
               </div>
             </div>
@@ -818,9 +851,9 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <div className="min-w-0 flex-1">
                 <div
                   className="text-[11.5px] font-bold text-white leading-snug break-words"
-                  title={displayName}
+                  title={uiDisplayName}
                 >
-                  {displayName}
+                  {uiDisplayName}
                 </div>
                 <div className="flex items-center gap-1.5 mt-1">
                   <span
@@ -830,7 +863,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/35'
                     }`}
                   >
-                    {isAdmin ? 'Admin' : 'Người dùng'}
+                    {isAdmin ? 'Admin' : 'User'}
                   </span>
                   {profile?.vehicle_plate && (
                     <span className="font-mono text-[10px] font-semibold text-slate-300 truncate">
@@ -842,7 +875,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
             </div>
 
             {/* Clean Enterprise Navigation — 3D Liquid Glass Tabs */}
-            <nav aria-label="Điều hướng chính" className="space-y-2">
+            <nav aria-label={t.nav.menuSection} className="space-y-2">
               {visibleNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = activePage === item.id;
@@ -902,7 +935,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/16 text-xs font-semibold text-white transition-all"
               >
                 <Upload className="w-3.5 h-3.5 text-blue-300 shrink-0" />
-                Nhập Excel / CSV (UPSERT)
+                {t.header.importExcel} / CSV (UPSERT)
               </button>
             )}
 
@@ -914,12 +947,14 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/6 hover:bg-red-500/20 border border-white/12 hover:border-red-400/40 text-xs font-semibold text-slate-300 hover:text-red-200 transition-all"
             >
               <LogOut className="w-3.5 h-3.5 shrink-0" />
-              Đăng xuất
+              {t.header.logout}
             </button>
 
             <div className="px-2 pt-1 text-[11px] text-slate-400 flex items-center justify-between">
-              <span>Đội xe quản lý</span>
-              <strong className="font-mono text-slate-200">{activeDataset.vehicles.length} xe</strong>
+              <span>{lang === 'th' ? 'กองรถที่ดูแล' : 'Đội xe quản lý'}</span>
+              <strong className="font-mono text-slate-200">
+                {activeDataset.vehicles.length} {t.kpi.vehiclesWord}
+              </strong>
             </div>
           </div>
         </div>
@@ -959,14 +994,14 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         THAI VIET CORPORATION
                       </div>
                       <div className="text-[10.5px] font-medium text-blue-200/75">
-                        Quản Lý Bảo Dưỡng Đội Xe
+                        {t.appSubtitle}
                       </div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => setTabletDrawerOpen(false)}
-                    aria-label="Đóng thanh điều hướng"
+                    aria-label={t.drawer.closeAria}
                     className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl text-slate-300 hover:text-white hover:bg-white/10 shrink-0"
                   >
                     <X className="w-5 h-5" />
@@ -986,7 +1021,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-bold text-white leading-snug break-words">
-                      {displayName}
+                      {uiDisplayName}
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 mt-1">
                       <span
@@ -996,7 +1031,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             : 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/35'
                         }`}
                       >
-                        {isAdmin ? 'Admin' : 'Người dùng'}
+                        {isAdmin ? 'Admin' : 'User'}
                       </span>
                       {profile?.vehicle_plate && (
                         <span className="font-mono text-[10px] font-semibold text-slate-300">
@@ -1068,7 +1103,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                     className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/16 border border-white/16 text-white text-xs font-semibold"
                   >
                     <FileSpreadsheet className="w-4 h-4 text-blue-300" />
-                    Nhập Excel / CSV (UPSERT)
+                    {t.header.importExcel} / CSV (UPSERT)
                   </button>
                 )}
                 <button
@@ -1080,7 +1115,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-500/18 hover:bg-red-500/28 text-red-200 text-xs font-semibold border border-red-400/35"
                 >
                   <LogOut className="w-4 h-4" />
-                  Đăng xuất
+                  {t.header.logout}
                 </button>
               </div>
             </motion.div>
@@ -1098,7 +1133,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <button
                 type="button"
                 onClick={() => setTabletDrawerOpen(true)}
-                aria-label="Mở menu điều hướng"
+                aria-label={lang === 'th' ? 'เปิดเมนูนำทาง' : 'Mở menu điều hướng'}
                 className="min-w-[44px] min-h-[44px] rounded-xl glass-tile inline-flex items-center justify-center text-slate-700 shrink-0 touch-press"
               >
                 <Menu className="w-5 h-5" />
@@ -1112,11 +1147,16 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-950 leading-tight truncate">
-                  {activePage === 'dashboard' && 'BÁO CÁO ĐỘI XE'}
-                  {activePage === 'orders' && 'Phiếu bảo dưỡng'}
-                  {activePage === 'vehicles' && (selectedVehicleId ? 'Hồ sơ phương tiện' : 'Đội xe & Hồ sơ')}
-                  {activePage === 'po' && 'Theo dõi PO'}
-                  {activePage === 'settings' && 'Cài đặt & Nhật ký'}
+                  {activePage === 'dashboard' && (lang === 'th' ? 'รายงานกองรถ' : 'BÁO CÁO ĐỘI XE')}
+                  {activePage === 'orders' && t.nav.orders}
+                  {activePage === 'vehicles' &&
+                    (selectedVehicleId
+                      ? lang === 'th'
+                        ? 'ทะเบียนประวัติรถ'
+                        : 'Hồ sơ phương tiện'
+                      : t.nav.vehicles)}
+                  {activePage === 'po' && t.nav.po}
+                  {activePage === 'settings' && t.nav.settings}
                 </h1>
                 <div className="text-[11px] font-semibold text-slate-500 leading-tight truncate">
                   THAI VIET CORPORATION
@@ -1125,19 +1165,25 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <LanguageSwitcher compactOnMobile />
+
               {isAdmin && activePage === 'dashboard' && (
                 <DisplayCustomizePopover
                   isAdminMode={store.isAdminMode}
                   hiddenDashboardBlocks={store.hiddenDashboardBlocks}
                   hiddenReportTabs={store.hiddenReportTabs}
                   blockLabels={dashboardBlockLabels}
-                  navTabs={NAV_ITEMS}
+                  navTabs={navItems}
                   onToggleAdminMode={store.toggleAdminMode}
                   onToggleBlockVisibility={store.toggleDashboardBlockVisibility}
                   onToggleTabVisibility={store.toggleReportTabVisibility}
                   onResetAll={() => {
                     store.resetReportVisibility();
-                    showToast('Đã khôi phục hiển thị mặc định toàn bộ báo cáo.');
+                    showToast(
+                      lang === 'th'
+                        ? 'กู้คืนการแสดงผลเริ่มต้นของรายงานทั้งหมดแล้ว'
+                        : 'Đã khôi phục hiển thị mặc định toàn bộ báo cáo.'
+                    );
                   }}
                 />
               )}
@@ -1146,19 +1192,19 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 <button
                   type="button"
                   onClick={() => openNewOrder()}
-                  aria-label="Thêm phiếu bảo dưỡng mới"
-                  title="Thêm phiếu bảo dưỡng mới"
+                  aria-label={t.header.addOrder}
+                  title={t.header.addOrder}
                   className="min-w-[44px] min-h-[44px] sm:px-3.5 rounded-xl glass-button-primary text-white inline-flex items-center justify-center gap-1.5 text-xs font-bold whitespace-nowrap touch-press"
                 >
                   <Plus className="w-5 h-5 sm:w-4 sm:h-4 shrink-0" />
-                  <span className="hidden sm:inline">Thêm phiếu</span>
+                  <span className="hidden sm:inline">{t.header.addOrderShort}</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setMobileUserMenuOpen((prev) => !prev)}
-                aria-label="Tài khoản và đăng xuất"
+                aria-label={t.header.logoutTitle}
                 className={`min-w-[44px] min-h-[44px] rounded-xl glass-tile flex items-center justify-center touch-press ${
                   isAdmin ? 'text-blue-700' : 'text-emerald-700'
                 }`}
@@ -1194,7 +1240,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="text-sm font-extrabold text-slate-950 break-words leading-snug">
-                          {displayName}
+                          {uiDisplayName}
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5 mt-1">
                           <span
@@ -1204,7 +1250,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                                 : 'bg-slate-100 text-slate-700 border border-slate-200'
                             }`}
                           >
-                            {isAdmin ? 'Admin' : 'Người dùng'}
+                            {isAdmin ? 'Admin' : 'User'}
                           </span>
                           {profile?.vehicle_plate && (
                             <span className="font-mono text-[11px] font-semibold text-slate-600">
@@ -1225,7 +1271,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         className="w-full min-h-[44px] flex items-center gap-2 px-3 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold text-blue-700"
                       >
                         <Upload className="w-4 h-4" />
-                        Nhập Excel / CSV (UPSERT)
+                        {t.header.importExcel} / CSV (UPSERT)
                       </button>
                     )}
 
@@ -1238,7 +1284,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                       className="w-full min-h-[44px] flex items-center justify-center gap-2 px-3 rounded-xl bg-red-50 text-red-700 border border-red-200 text-xs font-bold"
                     >
                       <LogOut className="w-4 h-4" />
-                      Đăng xuất
+                      {t.header.logout}
                     </button>
                   </motion.div>
                 </>
@@ -1253,8 +1299,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               type="search"
               value={filters.searchQuery}
               onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-              placeholder="Tìm biển số, số PO, hạng mục..."
-              aria-label="Tìm nhanh biển số, số PO, hạng mục"
+              placeholder={t.filters.quickSearchPlaceholder}
+              aria-label={t.filters.quickSearchPlaceholder}
               className="glass-input w-full min-h-[44px] pl-10 pr-20 rounded-xl text-sm text-slate-900 placeholder:text-slate-500"
             />
             <div className="absolute right-1.5 flex items-center gap-0.5">
@@ -1262,7 +1308,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 <button
                   type="button"
                   onClick={() => updateFilters({ searchQuery: '' })}
-                  aria-label="Xóa từ khóa tìm kiếm"
+                  aria-label={t.filters.clearSearchAria}
                   className="min-w-[36px] min-h-[36px] inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800"
                 >
                   <X className="w-4 h-4" />
@@ -1271,11 +1317,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <button
                 type="button"
                 onClick={() => setSearchModalOpen(true)}
-                aria-label="Mở tìm kiếm nâng cao"
-                title="Mở tra cứu nhanh xe & PO"
+                aria-label={t.header.quickSearchFull}
+                title={t.header.quickSearchTitle}
                 className="min-h-[34px] px-2.5 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold whitespace-nowrap"
               >
-                Tra cứu
+                {t.header.quickSearchShort}
               </button>
             </div>
           </div>
@@ -1287,30 +1333,37 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 type="button"
                 onClick={() => setTabletDrawerOpen(true)}
                 className="lg:hidden min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl glass-tile text-slate-700 touch-press shrink-0"
-                aria-label="Mở rộng menu"
+                aria-label={t.nav.menuSection}
               >
                 <Menu className="w-5 h-5" />
               </button>
               <h1 className="fluid-page-title font-extrabold tracking-tight text-slate-950 break-words leading-snug min-w-0">
-                {activePage === 'dashboard' && 'BÁO CÁO BẢO DƯỠNG ĐỘI XE'}
-                {activePage === 'orders' && 'Danh sách phiếu bảo dưỡng'}
+                {activePage === 'dashboard' &&
+                  (lang === 'th'
+                    ? 'รายงานการบำรุงรักษากองรถ'
+                    : 'BÁO CÁO BẢO DƯỠNG ĐỘI XE')}
+                {activePage === 'orders' && t.nav.orders}
                 {activePage === 'vehicles' &&
-                  (selectedVehicleId ? 'Hồ sơ chi tiết phương tiện' : 'Quản lý đội xe & Hạn bảo dưỡng')}
-                {activePage === 'po' && 'Theo dõi chi phí theo số PO'}
-                {activePage === 'settings' && 'Cài đặt dữ liệu & Nhật ký thay đổi'}
+                  (selectedVehicleId
+                    ? lang === 'th'
+                      ? 'ทะเบียนประวัติรถโดยละเอียด'
+                      : 'Hồ sơ chi tiết phương tiện'
+                    : t.vehiclesView.title)}
+                {activePage === 'po' && t.poView.title}
+                {activePage === 'settings' && t.settingsView.title}
               </h1>
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0 max-w-full">
               {/* Single Unified Search Input (>= 768px) */}
-              <div className="relative flex items-center w-60 lg:w-72 xl:w-80 min-w-0">
+              <div className="relative flex items-center w-52 lg:w-64 xl:w-72 min-w-0">
                 <Search className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   value={filters.searchQuery}
                   onChange={(e) => updateFilters({ searchQuery: e.target.value })}
-                  placeholder="Tìm nhanh biển số, PO, hạng mục..."
-                  aria-label="Tìm nhanh biển số, PO, hạng mục"
+                  placeholder={t.filters.quickSearchPlaceholder}
+                  aria-label={t.filters.quickSearchPlaceholder}
                   className="glass-input w-full min-h-[40px] pl-9 pr-16 rounded-xl text-xs text-slate-900 placeholder:text-slate-500"
                 />
                 <div className="absolute right-1.5 flex items-center gap-1">
@@ -1318,7 +1371,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                     <button
                       type="button"
                       onClick={() => updateFilters({ searchQuery: '' })}
-                      aria-label="Xóa từ khóa"
+                      aria-label={t.filters.clearSearchAria}
                       className="p-1 text-slate-400 hover:text-slate-700 rounded-md"
                     >
                       <X className="w-3.5 h-3.5" />
@@ -1327,7 +1380,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   <button
                     type="button"
                     onClick={() => setSearchModalOpen(true)}
-                    title="Mở tra cứu nhanh (Ctrl+K)"
+                    title={t.header.quickSearchTitle}
                     className="font-mono text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 hover:bg-blue-50 text-slate-600 hover:text-blue-700 shrink-0 transition-colors"
                   >
                     Ctrl K
@@ -1341,13 +1394,17 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   hiddenDashboardBlocks={store.hiddenDashboardBlocks}
                   hiddenReportTabs={store.hiddenReportTabs}
                   blockLabels={dashboardBlockLabels}
-                  navTabs={NAV_ITEMS}
+                  navTabs={navItems}
                   onToggleAdminMode={store.toggleAdminMode}
                   onToggleBlockVisibility={store.toggleDashboardBlockVisibility}
                   onToggleTabVisibility={store.toggleReportTabVisibility}
                   onResetAll={() => {
                     store.resetReportVisibility();
-                    showToast('Đã khôi phục hiển thị mặc định toàn bộ báo cáo.');
+                    showToast(
+                      lang === 'th'
+                        ? 'กู้คืนการแสดงผลเริ่มต้นของรายงานทั้งหมดแล้ว'
+                        : 'Đã khôi phục hiển thị mặc định toàn bộ báo cáo.'
+                    );
                   }}
                 />
               )}
@@ -1356,12 +1413,15 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 <button
                   type="button"
                   onClick={() => openNewOrder()}
-                  className="inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-xl glass-button-primary text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 touch-press"
+                  className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl glass-button-primary text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 touch-press"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
-                  Thêm phiếu
+                  {t.header.addOrderShort}
                 </button>
               )}
+
+              {/* Prominent Top-Right Flag Switcher */}
+              <LanguageSwitcher compactOnMobile />
             </div>
           </div>
         </header>
@@ -1370,10 +1430,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         <div className="print-only px-6 pt-2 pb-4 border-b border-slate-300 mb-4">
           <div className="flex items-baseline justify-between">
             <h1 className="text-xl font-extrabold text-slate-900">
-              THAI VIET CORPORATION — BÁO CÁO BẢO DƯỠNG ĐỘI XE — {currentRange.label.toUpperCase()}
+              {t.print.reportTitle} — {currentRange.label.toUpperCase()}
             </h1>
             <span className="text-xs font-mono text-slate-600">
-              Xuất lúc: {formatDateTimeVN(store.lastUpdated)}
+              {t.print.printedAtPrefix} {formatDateTimeVN(store.lastUpdated)}
             </span>
           </div>
         </div>
@@ -1386,18 +1446,18 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
                 <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
                 <span>
-                  Đang bật <strong>Chế độ dữ liệu mẫu</strong> — Dữ liệu minh họa chỉ hiển thị tạm thời trên trình duyệt, không ghi vào Supabase.
+                  <strong>{t.banners.demoModeActiveTitle}</strong> — {t.banners.demoModeActiveDesc}
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setDemoMode(false);
-                  showToast('Đã tắt dữ liệu mẫu — hiển thị 100% dữ liệu thật từ Supabase.');
+                  showToast(t.toasts.demoDisabled);
                 }}
                 className="px-3 py-1 rounded-lg glass-tile text-indigo-800 text-xs font-bold whitespace-nowrap"
               >
-                Tắt dữ liệu mẫu
+                {t.banners.exitDemoMode}
               </button>
             </div>
           )}
@@ -1420,11 +1480,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               onToggleDemoMode={() => {
                 setDemoMode((prev) => {
                   const next = !prev;
-                  showToast(
-                    next
-                      ? 'Đã bật Chế độ dữ liệu mẫu (không ghi vào Supabase).'
-                      : 'Đã khôi phục dữ liệu thật từ Supabase.'
-                  );
+                  showToast(next ? t.toasts.demoEnabled : t.toasts.demoDisabled);
                   return next;
                 });
               }}
@@ -1451,7 +1507,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                           <Calendar className="w-4.5 h-4.5" />
                         </div>
                         <div className="text-xs sm:text-sm font-semibold text-slate-800 leading-snug break-words">
-                          <span className="font-extrabold text-slate-950">{currentRange.label}</span> chưa phát sinh chi phí bảo dưỡng.
+                          {fmt(t.banners.emptyPeriodTitle, { period: currentRange.label })}
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -1461,19 +1517,19 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             onClick={() => updateFilters({ periodPreset: 'quarter' })}
                             className="px-3.5 py-2 rounded-xl glass-tile text-slate-800 text-xs font-semibold whitespace-nowrap touch-press"
                           >
-                            Xem dữ liệu Quý này
+                            {t.banners.viewThisQuarter}
                           </button>
                         )}
                         <button
                           type="button"
                           onClick={() => {
                             setDemoMode(true);
-                            showToast('Đã bật Chế độ dữ liệu mẫu để xem thử biểu đồ & KPI.');
+                            showToast(t.toasts.demoEnabled);
                           }}
                           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-button-primary text-white text-xs font-semibold whitespace-nowrap touch-press"
                         >
                           <Sparkles className="w-3.5 h-3.5" />
-                          Bật dữ liệu mẫu
+                          {t.banners.enableDemoData}
                         </button>
                       </div>
                     </div>
@@ -1507,8 +1563,8 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         content = (
                           <ComparisonOverview
                             title={monthlyStatusTitle}
-                            periodLabel={formatMonthLabel(currentYearMonth)}
-                            prevLabel={formatMonthLabel(prevCalendarMonth)}
+                            periodLabel={formatMonthLabel(currentYearMonth, lang)}
+                            prevLabel={formatMonthLabel(prevCalendarMonth, lang)}
                             vehicleStatuses={vehicleStatuses}
                             liveTodayISO={liveDateKey}
                             activePlateKey={filters.plateKey}
@@ -1580,7 +1636,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                               !demoMode
                                 ? () => {
                                     setDemoMode(true);
-                                    showToast('Đã bật Chế độ dữ liệu mẫu để xem thử biểu đồ.');
+                                    showToast(t.toasts.demoEnabled);
                                   }
                                 : undefined
                             }
@@ -1598,7 +1654,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             onDeleteOrder={(id) => {
                               if (!isAdmin || demoMode) return;
                               store.deleteOrder(id);
-                              showToast('Đã xóa phiếu bảo dưỡng và ghi nhận vào Nhật ký.');
+                              showToast(t.toasts.orderDeleted);
                             }}
                             onFilterByPo={(po) => updateFilters({ poNumber: po })}
                             onAddNew={!demoMode ? () => openNewOrder() : undefined}
@@ -1637,7 +1693,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             : 'tab-3d'
                         }`}
                       >
-                        Tất cả ({currentFiltered.orders.length})
+                        {t.filters.all} ({currentFiltered.orders.length})
                       </button>
                       <button
                         type="button"
@@ -1652,7 +1708,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             : 'tab-3d text-amber-900!'
                         }`}
                       >
-                        Thiếu số PO
+                        {t.filters.missingPoOption}
                       </button>
                       <button
                         type="button"
@@ -1670,7 +1726,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                             : 'tab-3d'
                         }`}
                       >
-                        Sửa chữa đột xuất
+                        {translateServiceType('Sửa chữa đột xuất', lang)}
                       </button>
                     </div>
 
@@ -1681,7 +1737,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl glass-tile text-xs font-semibold text-blue-800 touch-press"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        Nhập hàng loạt từ Excel / CSV
+                        {t.header.importExcel} / CSV
                       </button>
                     )}
                   </div>
@@ -1689,14 +1745,18 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   <OrdersTable
                     orders={currentFiltered.orders}
                     canModifyOrders={isAdmin && !demoMode}
-                    title={`Danh sách phiếu bảo dưỡng — ${currentRange.label}`}
-                    subtitle="Bấm vào bất kỳ dòng nào để xem danh sách hạng mục, phụ tùng và số PO"
+                    title={`${t.nav.orders} — ${currentRange.label}`}
+                    subtitle={
+                      lang === 'th'
+                        ? 'คลิกที่แถวใดก็ได้เพื่อดูรายการซ่อม อะไหล่ และเลขที่ PO'
+                        : 'Bấm vào bất kỳ dòng nào để xem danh sách hạng mục, phụ tùng và số PO'
+                    }
                     onOpenVehicle={openVehicleProfile}
                     onEditOrder={openEditOrder}
                     onDeleteOrder={(id) => {
                       if (!isAdmin || demoMode) return;
                       store.deleteOrder(id);
-                      showToast('Đã xóa phiếu bảo dưỡng.');
+                      showToast(t.toasts.orderDeleted);
                     }}
                     onFilterByPo={(po) => updateFilters({ poNumber: po })}
                     onAddNew={!demoMode ? () => openNewOrder() : undefined}
@@ -1725,16 +1785,25 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   onAddVehicle={(payload, opts) => {
                     const res = handleGuardedAddVehicle(payload);
                     if (res.ok && !opts?.silent) {
-                      showToast(`Đã thêm xe ${res.vehicle.plate} vào đội xe.`);
+                      showToast(fmt(t.toasts.vehicleCreated, { plate: res.vehicle.plate }));
                     }
                     return res;
                   }}
                   onUpdateVehicle={(id, upd, opts) => {
                     if (!isAdmin) {
-                      return { ok: false, error: 'Chỉ Admin mới có quyền cập nhật thông tin xe.' };
+                      return {
+                        ok: false,
+                        error:
+                          lang === 'th'
+                            ? 'เฉพาะ Admin เท่านั้นที่มีสิทธิ์แก้ไขข้อมูลรถ'
+                            : 'Chỉ Admin mới có quyền cập nhật thông tin xe.',
+                      };
                     }
                     const res = store.updateVehicle(id, upd);
-                    if (res.ok && !opts?.silent) showToast('Đã cập nhật hồ sơ phương tiện.');
+                    if (res.ok && !opts?.silent) {
+                      const plateStr = upd.plate || store.vehicles.find((x) => x.id === id)?.plate || '';
+                      showToast(fmt(t.toasts.vehicleUpdated, { plate: plateStr }));
+                    }
                     return res;
                   }}
                   onDeleteVehicle={store.deleteVehicle}
@@ -1743,7 +1812,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   onDeleteOrder={(id) => {
                     if (!isAdmin) return;
                     store.deleteOrder(id);
-                    showToast('Đã xóa phiếu bảo dưỡng.');
+                    showToast(t.toasts.orderDeleted);
                   }}
                   onFilterByPo={handleFilterByPoAndGoDashboard}
                   onNotify={showToast}
@@ -1758,7 +1827,11 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   onAssignPo={(itemId, po) => {
                     if (!isAdmin || demoMode) return;
                     store.assignPoToItem(itemId, po);
-                    showToast(`Đã gắn số PO ${po.trim().toUpperCase()} cho hạng mục.`);
+                    showToast(
+                      lang === 'th'
+                        ? `บันทึกเลขที่ PO ${po.trim().toUpperCase()} เรียบร้อยแล้ว`
+                        : `Đã gắn số PO ${po.trim().toUpperCase()} cho hạng mục.`
+                    );
                   }}
                   onOpenVehicle={openVehicleProfile}
                 />
@@ -1776,7 +1849,10 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                   onExportExcel={handleExportExcel}
                   onUpdateVehicle={(id, upd, opts) => {
                     const res = store.updateVehicle(id, upd);
-                    if (res.ok && !opts?.silent) showToast('Đã cập nhật hồ sơ phương tiện.');
+                    if (res.ok && !opts?.silent) {
+                      const plateStr = upd.plate || store.vehicles.find((x) => x.id === id)?.plate || '';
+                      showToast(fmt(t.toasts.vehicleUpdated, { plate: plateStr }));
+                    }
                     return res;
                   }}
                   onDeleteVehicle={store.deleteVehicle}
@@ -1791,7 +1867,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
       {/* Mobile Fixed Bottom Navigation Bar (< 768px) */}
       <nav
-        aria-label="Điều hướng điện thoại"
+        aria-label={t.nav.menuSection}
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel-strong border-x-0! border-b-0! border-t border-white/85! px-1.5 pt-1 safe-bottom no-print shadow-[0_-8px_28px_-10px_rgba(15,23,42,0.18)]"
       >
         <div
@@ -1869,7 +1945,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           setDrawerVehicleId(null);
           if (demoMode) {
             setDemoMode(false);
-            showToast('Đã tắt dữ liệu mẫu để mở hồ sơ xe thật.');
+            showToast(t.toasts.demoDisabled);
           }
           setSelectedVehicleId(vid);
           if (plate) store.pushRecentPlate(plate);
@@ -1895,16 +1971,23 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           if (!isAdmin) return;
           const savedId = store.saveOrder(orderPayload, itemPayloads);
           if (!savedId) return;
+          const plateStr =
+            store.vehicles.find((v) => v.id === orderPayload.vehicle_id)?.plate || '';
           showToast(
             orderPayload.id
-              ? 'Đã cập nhật phiếu bảo dưỡng và làm mới báo cáo.'
-              : 'Đã lưu phiếu bảo dưỡng mới — báo cáo đã tự cập nhật.'
+              ? fmt(t.toasts.orderUpdated, { plate: plateStr })
+              : fmt(t.toasts.orderCreated, { plate: plateStr })
           );
         }}
         onAppendToExistingOrder={(orderId, newItems) => {
           if (!isAdmin) return;
           store.appendItemsToExistingOrder(orderId, newItems);
-          showToast(`Đã gộp ${newItems.length} hạng mục vào phiếu cũ thành công.`);
+          showToast(
+            fmt(t.toasts.orderMerged, {
+              count: newItems.length,
+              date: '',
+            })
+          );
         }}
       />
 
@@ -1918,7 +2001,9 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           onConfirmImport={(rows) => {
             const res = store.upsertImportRows(rows);
             showToast(
-              `Đã nhập Excel: +${res.inserted} mới, ${res.updated} cập nhật (UPSERT).`
+              lang === 'th'
+                ? `นำเข้า Excel สำเร็จ: เพิ่มใหม่ +${res.inserted}, อัปเดต ${res.updated} รายการ (UPSERT)`
+                : `Đã nhập Excel: +${res.inserted} mới, ${res.updated} cập nhật (UPSERT).`
             );
             return res;
           }}

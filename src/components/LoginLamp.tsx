@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabaseClient';
 import { loadProfileForUser, useAuth } from '../contexts/AuthContext';
+import { useLanguage } from '../contexts/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 import './LoginLamp.css';
 
 interface LoginLampProps {
@@ -40,6 +42,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
   onTransitionComplete,
 }) => {
   const { applyAuthenticatedSession } = useAuth();
+  const { t } = useLanguage();
 
   const [isOn, setIsOn] = useState(false);
   const [username, setUsername] = useState('');
@@ -399,7 +402,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
     if (!cleanUser || !password) {
       snd('err');
       flick([1, 0.15, 1, 0.3, 1], 450);
-      setErrorMsg('Sai tài khoản hoặc mật khẩu!');
+      setErrorMsg(t.login.invalidCreds);
       triggerShake();
       passInputRef.current?.select();
       return;
@@ -420,8 +423,8 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
         flick([1, 0.15, 1, 0.3, 1], 450);
         setErrorMsg(
           isNetworkError(error)
-            ? 'Không kết nối được máy chủ, vui lòng thử lại'
-            : 'Sai tài khoản hoặc mật khẩu!'
+            ? t.login.networkError
+            : t.login.invalidCreds
         );
         triggerShake();
         passInputRef.current?.select();
@@ -468,8 +471,8 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
       flick([1, 0.15, 1, 0.3, 1], 450);
       setErrorMsg(
         isNetworkError(err)
-          ? 'Không kết nối được máy chủ, vui lòng thử lại'
-          : 'Sai tài khoản hoặc mật khẩu!'
+          ? t.login.networkError
+          : t.login.invalidCreds
       );
       triggerShake();
       passInputRef.current?.select();
@@ -484,6 +487,17 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
           bloomPhase === 'expand' ? ' lamp-blooming' : ''
         }${bloomPhase === 'fade' ? ' lamp-fading-out' : ''}`}
       >
+        {/* Top-right Bilingual Flag Switcher */}
+        <div
+          className="fixed z-50"
+          style={{
+            top: 'max(14px, env(safe-area-inset-top, 0px))',
+            right: 'max(14px, env(safe-area-inset-right, 0px))',
+          }}
+        >
+          <LanguageSwitcher variant="dark" compactOnMobile />
+        </div>
+
         <div className="lamp-ambient" ref={ambientRef} />
 
         <div className="lamp-stage" ref={stageRef}>
@@ -524,7 +538,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 ref={knobRef}
                 tabIndex={0}
                 role="button"
-                aria-label="Giật dây để bật hoặc tắt đèn"
+                aria-label={t.login.pullCordAria}
                 onPointerDown={handleKnobPointerDown}
                 onPointerMove={handleKnobPointerMove}
                 onPointerUp={handleKnobRelease}
@@ -535,7 +549,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
           </div>
 
           <div className="lamp-hint">
-            {isOn ? '↓ Giật dây để tắt đèn' : '↓ Giật dây để bật đèn'}
+            {isOn ? t.login.pullHintOn : t.login.pullHintOff}
           </div>
 
           {/* Login Card */}
@@ -558,11 +572,11 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 </svg>
                 <b>THAI VIET CORPORATION</b>
               </div>
-              <div className="lamp-sub">Hệ thống quản lý đội xe · Vui lòng xác thực</div>
+              <div className="lamp-sub">{t.login.subtitle}</div>
 
               <form onSubmit={handleSubmit} autoComplete="off">
                 <div className="lamp-field">
-                  <label htmlFor="lamp-username">TÀI KHOẢN QUẢN TRỊ (ADMIN)</label>
+                  <label htmlFor="lamp-username">{t.login.adminAccountLabel}</label>
                   <div className="lamp-inp">
                     <svg
                       width="15"
@@ -584,7 +598,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                         setUsername(e.target.value);
                         if (errorMsg) setErrorMsg('');
                       }}
-                      placeholder="Nhập tài khoản quản trị..."
+                      placeholder={t.login.adminPlaceholder}
                       autoComplete="off"
                       disabled={isSubmitting}
                     />
@@ -592,7 +606,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 </div>
 
                 <div className="lamp-field">
-                  <label htmlFor="lamp-password">MẬT KHẨU</label>
+                  <label htmlFor="lamp-password">{t.login.passwordLabel}</label>
                   <div className="lamp-inp">
                     <svg
                       width="15"
@@ -620,7 +634,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                     <button
                       type="button"
                       className="lamp-eye"
-                      title="Hiện/Ẩn mật khẩu"
+                      title={t.login.togglePasswordTitle}
                       onClick={() => setShowPassword((prev) => !prev)}
                       disabled={isSubmitting}
                     >
@@ -630,7 +644,7 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 </div>
 
                 <button className="lamp-btn" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? 'ĐANG XÁC THỰC...' : 'ĐĂNG NHẬP'}
+                  {isSubmitting ? t.login.signingIn : t.login.signIn}
                 </button>
                 <div className="lamp-msg">{errorMsg}</div>
               </form>
@@ -641,8 +655,8 @@ export const LoginLamp: React.FC<LoginLampProps> = ({
                 <circle cx="32" cy="32" r="26" />
                 <path d="M20 33l8 8 16-17" />
               </svg>
-              <h2>Xác thực thành công</h2>
-              <p>Đang vào hệ thống quản lý đội xe...</p>
+              <h2>{t.login.successTitle}</h2>
+              <p>{t.login.successSub}</p>
             </div>
           </div>
         </div>

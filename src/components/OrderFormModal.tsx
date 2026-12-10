@@ -34,6 +34,16 @@ import {
   REFERENCE_TODAY,
 } from '../utils/format';
 import { PlateInput } from './PlateInput';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  interpolate,
+  translateAction,
+  translateBrandModel,
+  translateDepartment,
+  translateGarageLabel,
+  translateServiceType,
+  translateVehicleType,
+} from '../i18n/translations';
 
 interface DraftItem {
   localId: string;
@@ -158,6 +168,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   onSaveOrder,
   onAppendToExistingOrder,
 }) => {
+  const { t, lang } = useLanguage();
+  const om = t.orderModal;
+  const numLocale = lang === 'th' ? 'en-US' : 'vi-VN';
   const effectiveIsAdmin = true;
 
   const [serviceDate, setServiceDate] = useState(REFERENCE_TODAY);
@@ -344,26 +357,28 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     if (!effectiveIsAdmin) return;
     const tokens = adminBulkText
       .split(/[\n,;]+/)
-      .map((t) => t.trim())
+      .map((tk) => tk.trim())
       .filter(Boolean);
     if (tokens.length === 0) {
-      setAdminFeedback('Vui lòng nhập ít nhất 1 biển số xe (mỗi dòng 1 biển số hoặc cách nhau dấu phẩy).');
+      setAdminFeedback(om.adminBulkEmptyErr);
       return;
     }
     const res = onBulkAddPlates(tokens, adminDefaultType, adminDefaultDept);
     if (res.added.length > 0) {
       setAdminBulkText('');
       setAdminFeedback(
-        `Đã nạp ${res.added.length} biển số mới vào danh sách xổ xuống${
-          res.skipped.length > 0 ? ` (bỏ qua ${res.skipped.length} biển trùng/không hợp lệ)` : ''
-        }.`
+        interpolate(om.adminBulkAddedMsg, { count: res.added.length }) +
+          (res.skipped.length > 0
+            ? interpolate(om.adminBulkSkippedSuffix, { count: res.skipped.length })
+            : '') +
+          (lang === 'vi' ? '.' : '')
       );
       if (res.added.length === 1) {
         handleVehicleSelected(res.added[0]);
       }
     } else {
       setAdminFeedback(
-        `Không có biển số mới nào được thêm (${res.skipped.length} biển số đã tồn tại hoặc chưa hợp lệ).`
+        interpolate(om.adminBulkNoneAddedMsg, { count: res.skipped.length })
       );
     }
   };
@@ -386,28 +401,29 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
   const validateDraft = (): boolean => {
     setErrorMsg('');
     if (!serviceDate) {
-      setErrorMsg('Vui lòng chọn ngày bảo dưỡng.');
+      setErrorMsg(om.errDateRequired);
       return false;
     }
     if (!selectedVehicleId) {
-      setErrorMsg(
-        'Vui lòng chọn biển số xe từ danh sách (hoặc bấm "+ Tạo nhanh xe mới" / "Admin: Nạp biển số").'
-      );
+      setErrorMsg(om.errVehicleRequired);
       return false;
     }
     if (isKmLowerThanPrior && !confirmKmOverride) {
       setErrorMsg(
-        `Số km (${numericKm.toLocaleString('vi-VN')} km) nhỏ hơn lần bảo dưỡng trước (${priorMaxKm.toLocaleString('vi-VN')} km). Hãy kiểm tra lại hoặc tích xác nhận giữ nguyên số km này.`
+        interpolate(om.errLowerKmConfirm, {
+          curr: numericKm.toLocaleString(numLocale),
+          prior: priorMaxKm.toLocaleString(numLocale),
+        })
       );
       return false;
     }
     const validItems = draftItems.filter((it) => it.item_name.trim().length > 0);
     if (validItems.length === 0) {
-      setErrorMsg('Cần nhập ít nhất 1 tên hạng mục bảo dưỡng.');
+      setErrorMsg(om.errItemRequired);
       return false;
     }
     if (totalOrderAmount <= 0) {
-      setErrorMsg('Vui lòng nhập Thành tiền tổng của cả phiếu bảo dưỡng (> 0 đ).');
+      setErrorMsg(om.errTotalRequired);
       return false;
     }
     return true;
@@ -443,7 +459,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
     if (!effectiveIsAdmin || !sameDayOrder) return;
     const validDrafts = draftItems.filter((it) => it.item_name.trim().length > 0);
     if (validDrafts.length === 0) {
-      setErrorMsg('Hãy nhập ít nhất 1 tên hạng mục trước khi gộp vào phiếu cũ.');
+      setErrorMsg(om.errMergeNeedItem);
       return;
     }
     const distributed = distributeOrderTotalAcrossItems(validDrafts, totalOrderAmount).map(
@@ -498,10 +514,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         <div className="relative z-10 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-white/75 flex flex-wrap items-center justify-between gap-2.5 bg-white/50 backdrop-blur-xl">
           <div className="min-w-0 flex-1">
             <h2 className="fluid-section-title font-extrabold tracking-tight text-slate-950">
-              {editingOrder ? 'Chỉnh sửa phiếu bảo dưỡng' : 'Thêm phiếu bảo dưỡng mới'}
+              {editingOrder ? om.titleEdit : om.titleCreate}
             </h2>
             <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-              Biểu mẫu gộp 1 bước nhanh gọn · Tự động cập nhật số km, chu kỳ km/lần và cảnh báo đội xe
+              {om.subtitle}
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -519,14 +535,14 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-                <span>Admin: Nạp biển số</span>
+                <span>{om.adminLoadPlates}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl glass-tile text-slate-500 hover:text-slate-900 hover:bg-white/80 transition-all"
-              aria-label="Đóng biểu mẫu"
+              aria-label={om.closeAria}
             >
               <X className="w-5 h-5" />
             </button>
@@ -549,10 +565,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                 <div>
                   <div className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
                     <ListPlus className="w-4 h-4 text-blue-600" />
-                    Khu vực Admin nạp sẵn danh sách biển số xe
+                    {om.adminPanelTitle}
                   </div>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Dán danh sách biển số (mỗi dòng 1 biển hoặc cách nhau dấu phẩy). Khi thành viên bấm vào ô biển số, toàn bộ danh sách này sẽ xổ ra để tìm chọn chính xác.
+                    {om.adminPanelDesc}
                   </p>
                 </div>
                 <button
@@ -574,13 +590,17 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
                 <div className="md:col-span-7">
                   <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                    Danh sách biển số cần nạp thêm
+                    {om.adminBulkLabel}
                   </label>
                   <textarea
                     rows={3}
                     value={adminBulkText}
                     onChange={(e) => setAdminBulkText(e.target.value)}
-                    placeholder={`VD:\n51C-998.12\n61H-445.21\n29C-881.20`}
+                    placeholder={
+                      lang === 'th'
+                        ? `เช่น:\n51C-998.12\n61H-445.21\n29C-881.20`
+                        : `VD:\n51C-998.12\n61H-445.21\n29C-881.20`
+                    }
                     className="glass-input w-full p-2.5 rounded-xl text-xs font-mono uppercase placeholder:normal-case"
                   />
                 </div>
@@ -588,23 +608,23 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                        Loại xe mặc định
+                        {om.adminDefaultType}
                       </label>
                       <select
                         value={adminDefaultType}
                         onChange={(e) => setAdminDefaultType(e.target.value)}
                         className="glass-input w-full h-9 px-2.5 rounded-xl text-xs"
                       >
-                        {VEHICLE_TYPE_PRESETS.map((t) => (
-                          <option key={t} value={t}>
-                            {t}
+                        {VEHICLE_TYPE_PRESETS.map((vt) => (
+                          <option key={vt} value={vt}>
+                            {translateVehicleType(vt, lang)}
                           </option>
                         ))}
                       </select>
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-700 mb-1">
-                        Bộ phận mặc định
+                        {om.adminDefaultDept}
                       </label>
                       <select
                         value={adminDefaultDept}
@@ -613,7 +633,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       >
                         {DEPARTMENTS.map((d) => (
                           <option key={d} value={d}>
-                            {d}
+                            {translateDepartment(d, lang)}
                           </option>
                         ))}
                       </select>
@@ -624,7 +644,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     onClick={handleAdminBulkImport}
                     className="w-full h-9 px-3.5 rounded-xl glass-button-primary text-white text-xs font-semibold transition-all"
                   >
-                    Nạp danh sách vào hệ thống
+                    {om.adminBulkSubmit}
                   </button>
                 </div>
               </div>
@@ -632,7 +652,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
               {/* Quick clickable list of all preloaded plates */}
               <div className="pt-2 border-t border-white/75">
                 <div className="text-[11px] font-semibold text-slate-600 mb-1.5">
-                  Danh sách biển số đã nạp sẵn ({vehicles.length} xe — bấm để chọn nhanh):
+                  {interpolate(om.adminPreloadedTitle, { count: vehicles.length })}
                 </div>
                 <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto pr-1">
                   {vehicles.map((v) => (
@@ -670,7 +690,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-service-date"
                     className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap"
                   >
-                    Ngày bảo dưỡng *
+                    {om.fieldDate}
                   </label>
                   <input
                     id="order-service-date"
@@ -686,7 +706,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                 <div className="lg:col-span-4 min-w-0">
                   <PlateInput
                     id="order-plate-input"
-                    label={`Biển số xe * (${vehicles.length} xe đã nạp)`}
+                    label={interpolate(om.fieldPlateLabel, { count: vehicles.length })}
                     vehicles={vehicles}
                     value={plateText}
                     autoFocus={!editingOrder && typeof window !== 'undefined' && window.innerWidth >= 768}
@@ -694,7 +714,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     showAllSuggestions
                     allowQuickCreate
                     onQuickCreateVehicle={onQuickCreateVehicle}
-                    placeholder="Bấm để xổ danh sách hoặc gõ biển số..."
+                    placeholder={om.fieldPlatePlaceholder}
                     onChange={(plate, matched) => {
                       setPlateText(plate);
                       if (matched) {
@@ -713,7 +733,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-odometer-km"
                     className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap"
                   >
-                    Số km hiện tại
+                    {om.fieldOdometer}
                   </label>
                   <input
                     id="order-odometer-km"
@@ -724,7 +744,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       setOdometerKm(e.target.value);
                       setConfirmKmOverride(false);
                     }}
-                    placeholder="VD: 145000"
+                    placeholder={lang === 'th' ? 'เช่น 145000' : 'VD: 145000'}
                     className={`glass-input w-full h-11 px-3 rounded-xl text-xs font-mono font-bold text-slate-900 tabular-nums ${
                       isKmLowerThanPrior ? 'border-amber-400! ring-2 ring-amber-400/20' : ''
                     }`}
@@ -737,7 +757,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-interval-km"
                     className="block text-xs font-semibold text-slate-700 mb-1.5 whitespace-nowrap"
                   >
-                    Chu kỳ km / lần
+                    {om.fieldIntervalKm}
                   </label>
                   <input
                     id="order-interval-km"
@@ -760,7 +780,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-service-type"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    Loại bảo dưỡng
+                    {om.fieldServiceType}
                   </label>
                   <select
                     id="order-service-type"
@@ -768,9 +788,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     onChange={(e) => setServiceType(e.target.value as ServiceType)}
                     className="glass-input w-full h-10 px-3 rounded-xl text-xs font-medium text-slate-900"
                   >
-                    {SERVICE_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
+                    {SERVICE_TYPES.map((st) => (
+                      <option key={st} value={st}>
+                        {translateServiceType(st, lang)}
                       </option>
                     ))}
                   </select>
@@ -782,7 +802,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-garage"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    Gara
+                    {om.fieldGarage}
                   </label>
                   <input
                     id="order-garage"
@@ -790,7 +810,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     list="garage-datalist"
                     value={garage}
                     onChange={(e) => setGarage(e.target.value)}
-                    placeholder="Chọn hoặc nhập tên gara"
+                    placeholder={om.fieldGaragePlaceholder}
                     className="glass-input w-full h-10 px-3 rounded-xl text-xs text-slate-900"
                   />
                   <datalist id="garage-datalist">
@@ -806,14 +826,14 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-driver"
                     className="block text-xs font-semibold text-slate-700 mb-1.5"
                   >
-                    Tên tài xế
+                    {om.fieldDriver}
                   </label>
                   <input
                     id="order-driver"
                     type="text"
                     value={driverName}
                     onChange={(e) => setDriverName(e.target.value)}
-                    placeholder="Họ và tên tài xế"
+                    placeholder={om.fieldDriverPlaceholder}
                     className="glass-input w-full h-10 px-3 rounded-xl text-xs text-slate-900"
                   />
                 </div>
@@ -828,22 +848,25 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                         {selectedVehicle.plate}
                       </span>
                       <span className="font-bold text-slate-900">
-                        {selectedVehicle.type} · {selectedVehicle.brand_model}
+                        {translateVehicleType(selectedVehicle.type, lang)} ·{' '}
+                        {translateBrandModel(selectedVehicle.brand_model, lang)}
                       </span>
-                      <span className="text-slate-600">({selectedVehicle.department})</span>
+                      <span className="text-slate-600">
+                        ({translateDepartment(selectedVehicle.department, lang)})
+                      </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] tabular-nums">
                       <span className="text-slate-600">
-                        Hạn ĐK:{' '}
+                        {om.regDuePrefix}{' '}
                         <strong className="text-slate-900">
                           {selectedVehicle.registration_due_date
                             ? formatDateVN(selectedVehicle.registration_due_date)
-                            : 'Chưa nhập'}
+                            : om.notEntered}
                         </strong>
                       </span>
                       {computedNextDueKm > 0 && (
                         <span className="text-blue-800 font-bold bg-blue-100/70 px-2 py-0.5 rounded-md">
-                          Mốc km bảo dưỡng tiếp theo: {formatKm(computedNextDueKm)}
+                          {om.nextDueKmPrefix} {formatKm(computedNextDueKm, lang)}
                         </span>
                       )}
                     </div>
@@ -853,15 +876,15 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     <div className="pt-1.5 border-t border-white/75 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
                       <span className="inline-flex items-center gap-1 font-semibold text-slate-700 mr-1">
                         <History className="w-3.5 h-3.5 text-blue-600" />
-                        Gần nhất:
+                        {om.recentLabel}
                       </span>
                       {recentVehicleOrders.map((ro) => (
                         <span
                           key={ro.id}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/75 border border-white/90 font-mono text-[10px] text-slate-700"
                         >
-                          <strong>{formatDateVN(ro.service_date)}</strong> · {formatKm(ro.odometer_km)} ·{' '}
-                          {formatCompactVND(ro.total)}
+                          <strong>{formatDateVN(ro.service_date)}</strong> ·{' '}
+                          {formatKm(ro.odometer_km, lang)} · {formatCompactVND(ro.total, lang)}
                         </span>
                       ))}
                     </div>
@@ -876,14 +899,16 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <div>
                       <div className="font-bold">
-                        Đã có phiếu bảo dưỡng cho xe {selectedVehicle?.plate} vào ngày{' '}
-                        {formatDateVN(serviceDate)}!
+                        {interpolate(om.sameDayTitle, {
+                          plate: selectedVehicle?.plate ?? '',
+                          date: formatDateVN(serviceDate),
+                        })}
                       </div>
                       <div className="text-amber-800 mt-0.5">
-                        Xưởng: {sameDayOrder.garage} · Loại: {sameDayOrder.service_type}.{' '}
-                        {effectiveIsAdmin
-                          ? 'Có thể gộp hạng mục vào phiếu cũ để tránh trùng phiếu.'
-                          : 'Vui lòng kiểm tra lại để tránh tạo trùng phiếu.'}
+                        {interpolate(om.sameDayDesc, {
+                          garage: translateGarageLabel(sameDayOrder.garage, lang),
+                          type: translateServiceType(sameDayOrder.service_type, lang),
+                        })}
                       </div>
                     </div>
                   </div>
@@ -894,7 +919,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs whitespace-nowrap shrink-0 transition-colors"
                     >
                       <Layers className="w-3.5 h-3.5" />
-                      Gộp vào phiếu cũ
+                      {om.sameDayMergeBtn}
                     </button>
                   )}
                 </div>
@@ -905,8 +930,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                 <div className="p-3 rounded-xl bg-amber-50/85 border border-amber-200 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-medium">
                     <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                    Số km nhập vào ({numericKm.toLocaleString('vi-VN')} km) nhỏ hơn lần trước (
-                    {priorMaxKm.toLocaleString('vi-VN')} km).
+                    {interpolate(om.lowerKmWarn, {
+                      curr: numericKm.toLocaleString(numLocale),
+                      prior: priorMaxKm.toLocaleString(numLocale),
+                    })}
                   </span>
                   <label className="inline-flex items-center gap-1.5 font-semibold cursor-pointer">
                     <input
@@ -915,7 +942,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                       onChange={(e) => setConfirmKmOverride(e.target.checked)}
                       className="rounded border-amber-400 text-amber-600 focus:ring-amber-500"
                     />
-                    Xác nhận vẫn lưu số km này
+                    {om.lowerKmConfirm}
                   </label>
                 </div>
               )}
@@ -929,10 +956,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-xs font-extrabold text-slate-900">
-                    Danh sách hạng mục bảo dưỡng ({draftItems.length})
+                    {interpolate(om.itemsSectionTitle, { count: draftItems.length })}
                   </h3>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Nhập Tên hạng mục, Hành động, SL và Số PO gắn theo từng hạng mục
+                    {om.itemsSectionDesc}
                   </p>
                 </div>
                 <button
@@ -941,7 +968,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/75 hover:bg-white border border-white/90 text-blue-700 text-xs font-semibold shadow-2xs transition-all"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Thêm hạng mục
+                  {om.addItemBtn}
                 </button>
               </div>
 
@@ -953,7 +980,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-700">
-                        Hạng mục #{idx + 1}
+                        {om.itemRowPrefix}{idx + 1}
                       </span>
                       <div className="flex items-center gap-2">
                         {idx > 0 && draftItems[idx - 1].po_number && (
@@ -967,7 +994,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:text-blue-900"
                           >
                             <Copy className="w-3 h-3" />
-                            Chép PO dòng trên ({draftItems[idx - 1].po_number})
+                            {interpolate(om.copyPrevPo, { po: draftItems[idx - 1].po_number })}
                           </button>
                         )}
                         {draftItems.length > 1 && (
@@ -975,7 +1002,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                             type="button"
                             onClick={() => handleRemoveRow(row.localId)}
                             className="p-1 text-slate-400 hover:text-red-600 rounded-md transition-colors"
-                            aria-label="Xóa dòng hạng mục"
+                            aria-label={om.removeRowAria}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -986,20 +1013,20 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                       <div className="sm:col-span-12 md:col-span-5 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          Tên hạng mục *
+                          {om.colItemName}
                         </label>
                         <input
                           type="text"
                           value={row.item_name}
                           onChange={(e) => updateItem(row.localId, { item_name: e.target.value })}
-                          placeholder="VD: Thay má phanh trước, thay nhớt động cơ..."
+                          placeholder={om.colItemPlaceholder}
                           className="glass-input w-full h-10 sm:h-9 px-3 rounded-xl text-xs"
                         />
                       </div>
 
                       <div className="sm:col-span-5 md:col-span-2 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          Hành động
+                          {om.colAction}
                         </label>
                         <select
                           value={row.action}
@@ -1010,14 +1037,14 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                           }
                           className="glass-input w-full h-10 sm:h-9 px-2.5 rounded-xl text-xs font-semibold"
                         >
-                          <option value="THAY THẾ">THAY THẾ</option>
-                          <option value="SỬA CHỮA">SỬA CHỮA</option>
+                          <option value="THAY THẾ">{translateAction('THAY THẾ', lang)}</option>
+                          <option value="SỬA CHỮA">{translateAction('SỬA CHỮA', lang)}</option>
                         </select>
                       </div>
 
                       <div className="sm:col-span-3 md:col-span-2 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          SL
+                          {om.colQty}
                         </label>
                         <input
                           type="number"
@@ -1033,7 +1060,7 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
                       <div className="sm:col-span-4 md:col-span-3 min-w-0">
                         <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
-                          Số PO (hạng mục)
+                          {om.colPo}
                         </label>
                         <input
                           type="text"
@@ -1061,10 +1088,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     htmlFor="order-total-amount"
                     className="block text-xs font-extrabold text-blue-950"
                   >
-                    Thành tiền tổng của cả phiếu bảo dưỡng (VNĐ) *
+                    {om.totalAmountLabel}
                   </label>
                   <p className="text-[11px] text-slate-600 mt-0.5">
-                    Nhập tổng giá trị thanh toán của cả phiếu bảo dưỡng — hệ thống tự phân bổ chính xác theo PO & hạng mục
+                    {om.totalAmountDesc}
                   </p>
                 </div>
                 <div className="sm:w-72 shrink-0 space-y-1">
@@ -1076,26 +1103,26 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
                     required
                     value={totalOrderAmountInput}
                     onChange={(e) => setTotalOrderAmountInput(e.target.value)}
-                    placeholder="VD: 15500000"
+                    placeholder={lang === 'th' ? 'เช่น 15500000' : 'VD: 15500000'}
                     className="glass-input w-full h-11 px-3.5 rounded-xl font-mono text-base font-extrabold text-blue-700 text-right tabular-nums"
                   />
                   <div className="text-right font-mono text-[11px] font-semibold text-slate-600 tabular-nums">
                     {totalOrderAmount > 0
-                      ? `${formatVND(totalOrderAmount)} (${formatCompactVND(totalOrderAmount)})`
-                      : '0 đ'}
+                      ? `${formatVND(totalOrderAmount, lang)} (${formatCompactVND(totalOrderAmount, lang)})`
+                      : formatVND(0, lang)}
                   </div>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Ghi chú phiếu (tùy chọn)
+                  {om.noteLabel}
                 </label>
                 <textarea
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Ghi chú tình trạng xe, bảo hành hoặc lưu ý cho lần bảo dưỡng kế tiếp..."
+                  placeholder={om.notePlaceholder}
                   className="glass-input w-full p-3 rounded-xl text-xs"
                 />
               </div>
@@ -1107,9 +1134,9 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
         <div className="relative z-10 px-4 sm:px-6 py-3 sm:py-4 border-t border-white/75 bg-white/85 backdrop-blur-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 safe-bottom">
           <div className="flex flex-wrap items-center justify-between sm:justify-start gap-2 sm:gap-3 text-xs">
             <div>
-              <span className="text-slate-600">Tổng phiếu: </span>
+              <span className="text-slate-600">{om.footerTotalLabel} </span>
               <strong className="font-mono text-base font-extrabold text-blue-700 tabular-nums">
-                {formatVND(totalOrderAmount)}
+                {formatVND(totalOrderAmount, lang)}
               </strong>
             </div>
             {distinctPos.length > 0 && (
@@ -1132,14 +1159,14 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
               onClick={onClose}
               className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100/90 sm:bg-transparent hover:bg-white/80 transition-colors touch-press"
             >
-              Hủy
+              {om.cancel}
             </button>
             <button
               type="submit"
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] px-5 py-2.5 rounded-xl text-white text-xs font-bold transition-all touch-press glass-button-primary"
             >
               <Save className="w-4 h-4 shrink-0" />
-              <span>{editingOrder ? 'Lưu thay đổi' : 'Lưu phiếu bảo dưỡng'}</span>
+              <span>{editingOrder ? om.saveEditBtn : om.saveCreateBtn}</span>
             </button>
           </div>
         </div>

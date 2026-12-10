@@ -20,6 +20,8 @@ import { BarChart3, Plus, Sparkles } from 'lucide-react';
 import { GlobalFilters } from '../types';
 import { formatCompactVND, formatVND } from '../utils/format';
 import { normalizePlateKey } from '../utils/plate';
+import { useLanguage } from '../contexts/LanguageContext';
+import { translateAction, translateCategory } from '../i18n/translations';
 
 function useViewportWidth() {
   const [state, setState] = useState(() => ({
@@ -173,38 +175,41 @@ const EmptyChartBanner: React.FC<{
   canCreateOrder?: boolean;
   onCreateOrder?: () => void;
   onEnableDemoMode?: () => void;
-}> = ({ message, canCreateOrder, onCreateOrder, onEnableDemoMode }) => (
-  <div className="glass-subtle min-h-[72px] rounded-xl border-dashed! px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-    <div className="flex items-center gap-2.5 min-w-0">
-      <div className="w-8 h-8 rounded-lg glass-tile text-slate-500 flex items-center justify-center shrink-0">
-        <BarChart3 className="w-4 h-4" />
+}> = ({ message, canCreateOrder, onCreateOrder, onEnableDemoMode }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="glass-subtle min-h-[72px] rounded-xl border-dashed! px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <div className="w-8 h-8 rounded-lg glass-tile text-slate-500 flex items-center justify-center shrink-0">
+          <BarChart3 className="w-4 h-4" />
+        </div>
+        <span className="text-xs font-medium text-slate-700 leading-snug break-words">
+          {message}
+        </span>
       </div>
-      <span className="text-xs font-medium text-slate-700 leading-snug break-words">
-        {message}
-      </span>
-    </div>
 
-    {canCreateOrder && onCreateOrder ? (
-      <button
-        type="button"
-        onClick={onCreateOrder}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass-button-primary text-white text-xs font-semibold whitespace-nowrap shrink-0 touch-press"
-      >
-        <Plus className="w-3.5 h-3.5" />
-        Tạo phiếu bảo dưỡng ngay
-      </button>
-    ) : onEnableDemoMode ? (
-      <button
-        type="button"
-        onClick={onEnableDemoMode}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/12 hover:bg-indigo-600/20 border border-indigo-400/40 text-indigo-800 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors touch-press"
-      >
-        <Sparkles className="w-3.5 h-3.5" />
-        Bật dữ liệu mẫu
-      </button>
-    ) : null}
-  </div>
-);
+      {canCreateOrder && onCreateOrder ? (
+        <button
+          type="button"
+          onClick={onCreateOrder}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg glass-button-primary text-white text-xs font-semibold whitespace-nowrap shrink-0 touch-press"
+        >
+          <Plus className="w-3.5 h-3.5" />
+          {t.charts.createOrderNow}
+        </button>
+      ) : onEnableDemoMode ? (
+        <button
+          type="button"
+          onClick={onEnableDemoMode}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600/12 hover:bg-indigo-600/20 border border-indigo-400/40 text-indigo-800 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors touch-press"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          {t.banners.enableDemoData}
+        </button>
+      ) : null}
+    </div>
+  );
+};
 
 export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   dailyData,
@@ -226,6 +231,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   onEnableDemoMode,
   onFilterChange,
 }) => {
+  const { lang, t } = useLanguage();
   const [dailyMode, setDailyMode] = useState<'cumulative' | 'daily'>('cumulative');
   const { isMobile, orientSeq } = useViewportWidth();
   const topPoSlice = poData.slice(0, 10);
@@ -243,14 +249,18 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   const normalizedActivePlate = normalizePlateKey(activePlateKey);
 
   return (
-    <section aria-label="Biểu đồ phân tích" className="space-y-4">
+    <section aria-label={lang === 'th' ? 'กราฟวิเคราะห์ข้อมูล' : 'Biểu đồ phân tích'} className="space-y-4">
       {/* Row 1: Daily trend (7 cols) + Category Donut (5 cols) */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* Chart 1 */}
         <ChartCard
           className="xl:col-span-7 min-w-0"
-          title="Chi phí diễn biến thế nào trong tháng?"
-          subtitle={`So sánh ${periodLabel} với ${prevLabel} (đường nét đứt) · Đơn vị: VNĐ`}
+          title={lang === 'th' ? 'แนวโน้มค่าใช้จ่ายรายวันในเดือน' : 'Chi phí diễn biến thế nào trong tháng?'}
+          subtitle={
+            lang === 'th'
+              ? `เปรียบเทียบ ${periodLabel} กับ ${prevLabel} (เส้นประ) · หน่วย: ดอง`
+              : `So sánh ${periodLabel} với ${prevLabel} (đường nét đứt) · Đơn vị: VNĐ`
+          }
           rightSlot={
             !isDailyEmpty ? (
               <div className="inline-flex gap-1.5 p-1 rounded-xl glass-segment text-[11px]">
@@ -263,7 +273,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       : 'tab-3d'
                   }`}
                 >
-                  Lũy kế
+                  {t.charts.cumMode}
                 </button>
                 <button
                   type="button"
@@ -274,7 +284,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       : 'tab-3d'
                   }`}
                 >
-                  Theo ngày
+                  {t.charts.dayMode}
                 </button>
               </div>
             ) : undefined
@@ -282,7 +292,11 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         >
           {isDailyEmpty ? (
             <EmptyChartBanner
-              message={`Chưa có phát sinh chi phí theo ngày trong ${periodLabel.toLowerCase()}.`}
+              message={
+                lang === 'th'
+                  ? `ยังไม่มีค่าใช้จ่ายรายวันเกิดขึ้นในช่วง ${periodLabel}`
+                  : `Chưa có phát sinh chi phí theo ngày trong ${periodLabel.toLowerCase()}.`
+              }
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -310,7 +324,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     interval={isMobile ? 5 : 2}
                   />
                   <YAxis
-                    tickFormatter={(v) => formatCompactVND(Number(v))}
+                    tickFormatter={(v) => formatCompactVND(Number(v), lang)}
                     tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
                     tickLine={false}
                     axisLine={false}
@@ -318,15 +332,17 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   />
                   <Tooltip
                     contentStyle={GLASS_TOOLTIP_STYLE}
-                    labelFormatter={(l) => `Ngày ${l}`}
+                    labelFormatter={(l) => `${t.charts.tooltipDayPrefix} ${l}`}
                     formatter={(value: unknown, name: unknown) => {
                       const num = Number(value) || 0;
                       const share =
                         totalCategoryCost > 0
-                          ? ` (${Math.round((num / totalCategoryCost) * 100)}% tổng kỳ)`
+                          ? lang === 'th'
+                            ? ` (${Math.round((num / totalCategoryCost) * 100)}% ของทั้งหมด)`
+                            : ` (${Math.round((num / totalCategoryCost) * 100)}% tổng kỳ)`
                           : '';
                       return [
-                        `${formatVND(num)}${name === 'cumCurrent' || name === 'currentCost' ? share : ''}`,
+                        `${formatVND(num, lang)}${name === 'cumCurrent' || name === 'currentCost' ? share : ''}`,
                         name === 'cumCurrent' || name === 'currentCost' ? periodLabel : prevLabel,
                       ];
                     }}
@@ -363,12 +379,16 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         {/* Chart 2 */}
         <ChartCard
           className="xl:col-span-5 min-w-0"
-          title="Tiền đang đi vào đâu?"
-          subtitle="Phân bổ theo nhóm hạng mục (tối đa 6 màu) · Bấm vào lát cắt để lọc"
+          title={lang === 'th' ? 'ค่าใช้จ่ายถูกใช้ไปกับหมวดหมู่ใดบ้าง?' : 'Tiền đang đi vào đâu?'}
+          subtitle={
+            lang === 'th'
+              ? 'สัดส่วนตามหมวดหมู่งานซ่อม (สูงสุด 6 สี) · คลิกเพื่อกรอง'
+              : 'Phân bổ theo nhóm hạng mục (tối đa 6 màu) · Bấm vào lát cắt để lọc'
+          }
         >
           {categoryData.length === 0 ? (
             <EmptyChartBanner
-              message="Chưa có dữ liệu phân bổ hạng mục trong kỳ chọn."
+              message={t.charts.collapseDonutSub}
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -408,19 +428,25 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       formatter={(
                         val: unknown,
                         _n: unknown,
-                        item: { payload?: { pct?: number } }
+                        item: { payload?: { pct?: number; name?: string } }
                       ) => [
-                        `${formatVND(Number(val) || 0)} (${Math.round(item?.payload?.pct ?? 0)}% tỷ trọng)`,
-                        'Chi phí',
+                        `${formatVND(Number(val) || 0, lang)} (${Math.round(item?.payload?.pct ?? 0)}% ${lang === 'th' ? 'สัดส่วน' : 'tỷ trọng'})`,
+                        item?.payload?.name
+                          ? translateCategory(item.payload.name, lang)
+                          : lang === 'th'
+                          ? 'ค่าใช้จ่าย'
+                          : 'Chi phí',
                       ]}
                       contentStyle={GLASS_TOOLTIP_STYLE}
                     />
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                  <span className="text-[11px] text-slate-600 font-semibold">Tổng chi</span>
+                  <span className="text-[11px] text-slate-600 font-semibold">
+                    {t.charts.totalPeriodLabel}
+                  </span>
                   <span className="font-mono font-extrabold text-sm sm:text-base text-slate-950 tabular-nums">
-                    {formatCompactVND(totalCategoryCost)}
+                    {formatCompactVND(totalCategoryCost, lang)}
                   </span>
                 </div>
               </div>
@@ -448,11 +474,13 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                           style={{ backgroundColor: c.color }}
                         />
                         <span className="font-medium text-slate-800 text-left break-words leading-snug">
-                          {c.name}
+                          {translateCategory(c.name, lang)}
                         </span>
                       </div>
                       <div className="text-right shrink-0 font-mono tabular-nums">
-                        <span className="font-bold text-slate-900">{formatCompactVND(c.value)}</span>
+                        <span className="font-bold text-slate-900">
+                          {formatCompactVND(c.value, lang)}
+                        </span>
                         <span className="text-[11px] text-slate-500 ml-1.5">
                           ({Math.round(c.pct)}%)
                         </span>
@@ -471,12 +499,16 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         {/* Chart 3: Side-by-side Vehicle Cost Comparison (Current vs Previous) */}
         <ChartCard
           className="xl:col-span-6 min-w-0"
-          title="Xe nào tốn nhiều nhất so với kỳ trước?"
-          subtitle={`So sánh Top 10 xe: ${periodLabel} vs ${prevLabel} · Bấm cột để lọc bảng phiếu bên dưới`}
+          title={lang === 'th' ? 'รถคันใดมีค่าใช้จ่ายสูงสุดเทียบช่วงก่อน?' : 'Xe nào tốn nhiều nhất so với kỳ trước?'}
+          subtitle={
+            lang === 'th'
+              ? `จัดอันดับ Top 10 คัน: ${periodLabel} เทียบ ${prevLabel} · คลิกแท่งกราฟเพื่อกรองตารางด้านล่าง`
+              : `So sánh Top 10 xe: ${periodLabel} vs ${prevLabel} · Bấm cột để lọc bảng phiếu bên dưới`
+          }
         >
           {topVehicles.length === 0 ? (
             <EmptyChartBanner
-              message="Chưa có dữ liệu chi phí theo xe trong kỳ."
+              message={t.charts.collapseTopVehSub}
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -498,7 +530,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <XAxis
                     type="number"
                     tickCount={isMobile ? 4 : 5}
-                    tickFormatter={(v) => formatCompactVND(Number(v))}
+                    tickFormatter={(v) => formatCompactVND(Number(v), lang)}
                     tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
@@ -523,10 +555,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       const num = Number(value) || 0;
                       const pct =
                         totalTopVehicleCost > 0
-                          ? ` (${Math.round((num / totalTopVehicleCost) * 100)}% tỷ trọng)`
+                          ? ` (${Math.round((num / totalTopVehicleCost) * 100)}% ${lang === 'th' ? 'สัดส่วน' : 'tỷ trọng'})`
                           : '';
                       return [
-                        `${formatVND(num)}${name === 'totalCost' ? pct : ''}`,
+                        `${formatVND(num, lang)}${name === 'totalCost' ? pct : ''}`,
                         name === 'totalCost' ? periodLabel : prevLabel,
                       ];
                     }}
@@ -590,12 +622,20 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         {/* Chart 4 */}
         <ChartCard
           className="xl:col-span-6 min-w-0"
-          title="Mỗi PO chiếm bao nhiêu?"
-          subtitle="Tổng hợp theo từng hạng mục gắn số PO · Bấm cột để lọc toàn dashboard"
+          title={lang === 'th' ? 'สัดส่วนยอดเงินตามเลขที่ PO' : 'Mỗi PO chiếm bao nhiêu?'}
+          subtitle={
+            lang === 'th'
+              ? 'สรุปยอดตามรายการที่ระบุเลขที่ PO · คลิกแท่งกราฟเพื่อกรองทั้งแดชบอร์ด'
+              : 'Tổng hợp theo từng hạng mục gắn số PO · Bấm cột để lọc toàn dashboard'
+          }
         >
           {topPoSlice.length === 0 ? (
             <EmptyChartBanner
-              message="Chưa có dữ liệu chứng từ PO trong kỳ."
+              message={
+                lang === 'th'
+                  ? 'ยังไม่มีข้อมูลเอกสาร PO ในช่วงเวลานี้'
+                  : 'Chưa có dữ liệu chứng từ PO trong kỳ.'
+              }
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -612,7 +652,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <XAxis
                     type="number"
                     tickCount={isMobile ? 4 : 5}
-                    tickFormatter={(v) => formatCompactVND(Number(v))}
+                    tickFormatter={(v) => formatCompactVND(Number(v), lang)}
                     tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
@@ -641,11 +681,11 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       const num = Number(value) || 0;
                       const pct =
                         totalPoSliceCost > 0
-                          ? `${Math.round((num / totalPoSliceCost) * 100)}% tỷ trọng`
+                          ? `${Math.round((num / totalPoSliceCost) * 100)}% ${lang === 'th' ? 'สัดส่วน' : 'tỷ trọng'}`
                           : '0%';
                       return [
-                        `${formatVND(num)} · ${pct} (${item?.payload?.itemCount ?? 0} hạng mục · ${item?.payload?.orderCount ?? 0} phiếu)`,
-                        'Giá trị PO',
+                        `${formatVND(num, lang)} · ${pct} (${item?.payload?.itemCount ?? 0} ${t.charts.poItemsWord} · ${item?.payload?.orderCount ?? 0} ${t.charts.poOrdersWord})`,
+                        lang === 'th' ? 'มูลค่า PO' : 'Giá trị PO',
                       ];
                     }}
                   />
@@ -682,12 +722,20 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         {/* Chart 5: 6-Month Cost vs Monthly Budget */}
         <ChartCard
           className="xl:col-span-6 min-w-0"
-          title="Xu hướng chi phí 6 tháng so với ngân sách"
-          subtitle={`Cột: Thực chi tháng (đỏ = vượt ngân sách ${formatCompactVND(monthlyBudget)}) · Nét đứt: Ngân sách tháng · Bấm cột chọn tháng`}
+          title={
+            lang === 'th'
+              ? 'แนวโน้มค่าใช้จ่าย 6 เดือนเทียบกับงบประมาณ'
+              : 'Xu hướng chi phí 6 tháng so với ngân sách'
+          }
+          subtitle={
+            lang === 'th'
+              ? `แท่งกราฟ: จ่ายจริงรายเดือน (สีแดง = เกินงบ ${formatCompactVND(monthlyBudget, lang)}) · เส้นประ: งบรายเดือน · คลิกแท่งเพื่อเลือกเดือน`
+              : `Cột: Thực chi tháng (đỏ = vượt ngân sách ${formatCompactVND(monthlyBudget, lang)}) · Nét đứt: Ngân sách tháng · Bấm cột chọn tháng`
+          }
         >
           {isSixMonthEmpty ? (
             <EmptyChartBanner
-              message="Chưa có dữ liệu chi phí trong 6 tháng gần nhất."
+              message={t.charts.collapseMonthlySub}
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -711,7 +759,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     tickLine={false}
                   />
                   <YAxis
-                    tickFormatter={(v) => formatCompactVND(Number(v))}
+                    tickFormatter={(v) => formatCompactVND(Number(v), lang)}
                     tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
                     axisLine={false}
                     tickLine={false}
@@ -731,21 +779,30 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                           monthlyBudget > 0 ? Math.round((num / monthlyBudget) * 100) : 0;
                         const diffLabel =
                           v > 0
-                            ? `Vượt +${formatCompactVND(v)}`
-                            : `Dư ${formatCompactVND(Math.abs(v))}`;
+                            ? `${lang === 'th' ? 'เกินงบ' : 'Vượt'} +${formatCompactVND(v, lang)}`
+                            : `${lang === 'th' ? 'คงเหลือ' : 'Dư'} ${formatCompactVND(Math.abs(v), lang)}`;
                         return [
-                          `${formatVND(num)} (${pctBudget}% ngân sách · ${diffLabel})`,
-                          'Chi phí thực tế',
+                          `${formatVND(num, lang)} (${pctBudget}% ${lang === 'th' ? 'งบประมาณ' : 'ngân sách'} · ${diffLabel})`,
+                          lang === 'th' ? 'ค่าใช้จ่ายจริง' : 'Chi phí thực tế',
                         ];
                       }
-                      return [formatVND(num), 'Ngân sách tháng'];
+                      return [
+                        formatVND(num, lang),
+                        lang === 'th' ? 'งบประมาณรายเดือน' : 'Ngân sách tháng',
+                      ];
                     }}
                   />
                   <Legend
                     verticalAlign="bottom"
                     wrapperStyle={{ fontSize: 11, paddingTop: 4 }}
                     formatter={(v) =>
-                      v === 'cost' ? 'Chi phí thực tế (VNĐ)' : 'Ngân sách tháng'
+                      v === 'cost'
+                        ? lang === 'th'
+                          ? 'ค่าใช้จ่ายจริง (ดอง)'
+                          : 'Chi phí thực tế (VNĐ)'
+                        : lang === 'th'
+                        ? 'งบประมาณรายเดือน'
+                        : 'Ngân sách tháng'
                     }
                   />
                   <Bar
@@ -790,12 +847,20 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
         {/* Chart 7: Sửa chữa hay thay thế? */}
         <ChartCard
           className="xl:col-span-6 min-w-0"
-          title="Sửa chữa hay thay thế?"
-          subtitle="Tỷ lệ chi phí Thay thế so với Sửa chữa theo từng nhóm hạng mục · Bấm để lọc"
+          title={lang === 'th' ? 'ซ่อมแซมหรือเปลี่ยนอะไหล่?' : 'Sửa chữa hay thay thế?'}
+          subtitle={
+            lang === 'th'
+              ? 'สัดส่วนค่าใช้จ่ายเปลี่ยนอะไหล่เทียบกับการซ่อมแซมแยกตามหมวดหมู่ · คลิกเพื่อกรอง'
+              : 'Tỷ lệ chi phí Thay thế so với Sửa chữa theo từng nhóm hạng mục · Bấm để lọc'
+          }
         >
           {actionByCategory.length === 0 ? (
             <EmptyChartBanner
-              message="Chưa có dữ liệu so sánh Thay thế / Sửa chữa."
+              message={
+                lang === 'th'
+                  ? 'ยังไม่มีข้อมูลเปรียบเทียบการเปลี่ยนอะไหล่ / ซ่อมแซม'
+                  : 'Chưa có dữ liệu so sánh Thay thế / Sửa chữa.'
+              }
               canCreateOrder={canCreateOrder}
               onCreateOrder={onCreateOrder}
               onEnableDemoMode={onEnableDemoMode}
@@ -821,13 +886,15 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <YAxis
                     type="category"
                     dataKey="category"
-                    width={isMobile ? 78 : 96}
+                    width={isMobile ? 84 : 110}
+                    tickFormatter={(v) => translateCategory(String(v), lang)}
                     tick={{ fontSize: isMobile ? 10 : 11, fill: '#0f172a', fontWeight: 500 }}
                     axisLine={false}
                     tickLine={false}
                   />
                   <Tooltip
                     contentStyle={GLASS_TOOLTIP_STYLE}
+                    labelFormatter={(lbl) => translateCategory(String(lbl), lang)}
                     formatter={(
                       value: unknown,
                       name: unknown,
@@ -838,15 +905,17 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         ? item?.payload?.replaceCost ?? 0
                         : item?.payload?.repairCost ?? 0;
                       return [
-                        `${formatVND(amt)} (${value}% tỷ trọng)`,
-                        isReplace ? 'THAY THẾ' : 'SỬA CHỮA',
+                        `${formatVND(amt, lang)} (${value}% ${lang === 'th' ? 'สัดส่วน' : 'tỷ trọng'})`,
+                        translateAction(isReplace ? 'THAY THẾ' : 'SỬA CHỮA', lang),
                       ];
                     }}
                   />
                   <Legend
                     verticalAlign="bottom"
                     wrapperStyle={{ fontSize: 11, paddingTop: 4 }}
-                    formatter={(v) => (v === 'replacePct' ? 'THAY THẾ' : 'SỬA CHỮA')}
+                    formatter={(v) =>
+                      translateAction(v === 'replacePct' ? 'THAY THẾ' : 'SỬA CHỮA', lang)
+                    }
                   />
                   <Bar
                     dataKey="replacePct"
@@ -888,12 +957,20 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
 
       {/* Row 4: Chart 6 — Hỏng gì nhiều nhất? */}
       <ChartCard
-        title="Hỏng gì nhiều nhất?"
-        subtitle="Top hạng mục / phụ tùng phát sinh lặp lại nhiều nhất theo số lần & tổng chi phí · Bấm để lọc chi tiết"
+        title={lang === 'th' ? 'รายการใดเสียหายบ่อยที่สุด?' : 'Hỏng gì nhiều nhất?'}
+        subtitle={
+          lang === 'th'
+            ? 'จัดอันดับรายการซ่อม/อะไหล่ที่เกิดซ้ำมากที่สุดตามจำนวนครั้งและค่าใช้จ่ายรวม · คลิกเพื่อกรองละเอียด'
+            : 'Top hạng mục / phụ tùng phát sinh lặp lại nhiều nhất theo số lần & tổng chi phí · Bấm để lọc chi tiết'
+        }
       >
         {recurringItems.length === 0 ? (
           <EmptyChartBanner
-            message="Chưa có dữ liệu hạng mục lặp lại trong kỳ chọn."
+            message={
+              lang === 'th'
+                ? 'ยังไม่มีข้อมูลรายการซ่อมที่เกิดซ้ำในช่วงเวลานี้'
+                : 'Chưa có dữ liệu hạng mục lặp lại trong kỳ chọn.'
+            }
             canCreateOrder={canCreateOrder}
             onCreateOrder={onCreateOrder}
             onEnableDemoMode={onEnableDemoMode}
@@ -920,13 +997,17 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         {String(idx + 1).padStart(2, '0')}.
                       </span>
                       <span className="text-xs font-bold text-slate-950">{item.name}</span>
-                      <span className="text-[11px] text-slate-600 ml-1.5">· {item.category}</span>
+                      <span className="text-[11px] text-slate-600 ml-1.5">
+                        · {translateCategory(item.category, lang)}
+                      </span>
                     </div>
                     <div className="text-right shrink-0 font-mono tabular-nums">
-                      <span className="text-xs font-bold text-blue-700">{item.count} lần</span>
+                      <span className="text-xs font-bold text-blue-700">
+                        {item.count} {t.charts.recurringTimesSuffix}
+                      </span>
                       <span className="text-slate-300 mx-1.5">/</span>
                       <span className="text-xs font-bold text-slate-950">
-                        {formatCompactVND(item.totalCost)}
+                        {formatCompactVND(item.totalCost, lang)}
                       </span>
                       <span className="text-[10.5px] text-slate-600 ml-1">({sharePct}%)</span>
                     </div>

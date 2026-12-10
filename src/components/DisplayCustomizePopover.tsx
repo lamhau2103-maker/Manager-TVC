@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { AppPage, DashboardBlockId } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface DisplayCustomizePopoverProps {
   isAdminMode: boolean;
@@ -55,6 +56,7 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
   onToggleTabVisibility,
   onResetAll,
 }) => {
+  const { lang, t } = useLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -100,10 +102,12 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
         }`}
       >
         <SlidersHorizontal className="w-4 h-4 shrink-0" />
-        <span className="hidden sm:inline">Tùy chỉnh hiển thị</span>
+        <span className="hidden sm:inline">
+          {lang === 'th' ? 'ปรับแต่งการแสดงผล' : 'Tùy chỉnh hiển thị'}
+        </span>
         {hiddenCount > 0 && (
           <span className="px-1.5 py-0.5 rounded-md bg-blue-600 text-white font-mono text-[10px] font-bold leading-none">
-            {hiddenCount} ẩn
+            {lang === 'th' ? `ซ่อน ${hiddenCount}` : `${hiddenCount} ẩn`}
           </span>
         )}
       </button>
@@ -120,10 +124,12 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
             <div className="flex items-center justify-between pb-2 border-b border-slate-300/40">
               <div>
                 <div className="text-xs font-extrabold text-slate-950">
-                  Tùy chỉnh hiển thị
+                  {lang === 'th' ? 'ปรับแต่งการแสดงผล' : 'Tùy chỉnh hiển thị'}
                 </div>
                 <div className="text-[11px] text-slate-600">
-                  Bật hoặc tắt các khu vực và tab báo cáo
+                  {lang === 'th'
+                    ? 'เปิดหรือปิดการแสดงผลแต่ละส่วนและแท็บรายงาน'
+                    : 'Bật hoặc tắt các khu vực và tab báo cáo'}
                 </div>
               </div>
               {hiddenCount > 0 && (
@@ -133,7 +139,7 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
                   className="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-blue-700 hover:bg-blue-500/10"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  Mặc định
+                  {t.displayCustomize.resetDefault}
                 </button>
               )}
             </div>
@@ -142,7 +148,11 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
             <div className="rounded-xl glass-subtle p-1">
               <ToggleSwitch
                 checked={isAdminMode}
-                label="Chế độ Quản trị (luôn hiện khối quản lý)"
+                label={
+                  lang === 'th'
+                    ? 'โหมดผู้ดูแลระบบ (แสดงส่วนจัดการตลอดเวลา)'
+                    : 'Chế độ Quản trị (luôn hiện khối quản lý)'
+                }
                 onToggle={onToggleAdminMode}
               />
             </div>
@@ -150,7 +160,7 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
             {/* Dashboard Sections */}
             <div className="space-y-0.5">
               <div className="px-2 text-[11px] font-bold text-slate-500">
-                Các khu vực trên Tổng quan
+                {lang === 'th' ? 'ส่วนต่างๆ บนหน้าภาพรวม' : 'Các khu vực trên Tổng quan'}
               </div>
               {blockOrder.map((blk) => (
                 <ToggleSwitch
@@ -167,16 +177,16 @@ export const DisplayCustomizePopover: React.FC<DisplayCustomizePopoverProps> = (
             {/* Navigation Tabs */}
             <div className="space-y-0.5">
               <div className="px-2 text-[11px] font-bold text-slate-500">
-                Các tab điều hướng
+                {lang === 'th' ? 'แท็บเมนูนำทาง' : 'Các tab điều hướng'}
               </div>
               {navTabs
-                .filter((t) => t.id !== 'dashboard')
-                .map((t) => (
+                .filter((tab) => tab.id !== 'dashboard')
+                .map((tab) => (
                   <ToggleSwitch
-                    key={t.id}
-                    checked={!hiddenReportTabs.includes(t.id)}
-                    label={t.label}
-                    onToggle={() => onToggleTabVisibility(t.id)}
+                    key={tab.id}
+                    checked={!hiddenReportTabs.includes(tab.id)}
+                    label={tab.label}
+                    onToggle={() => onToggleTabVisibility(tab.id)}
                   />
                 ))}
             </div>

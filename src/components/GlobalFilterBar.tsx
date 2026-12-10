@@ -28,6 +28,14 @@ import {
   getPreviousMonth,
 } from '../utils/format';
 import { PlateInput } from './PlateInput';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  translateAction,
+  translateCategory,
+  translateDepartment,
+  translateServiceType,
+  translateVehicleType,
+} from '../i18n/translations';
 
 interface GlobalFilterBarProps {
   filters: GlobalFilters;
@@ -60,6 +68,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   demoMode = false,
   onToggleDemoMode,
 }) => {
+  const { lang, t } = useLanguage();
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   const monthOptions = useMemo(() => {
@@ -76,8 +85,8 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
     }
     return Array.from(set)
       .sort((a, b) => b.localeCompare(a))
-      .map((ym) => ({ value: ym, label: formatMonthLabel(ym) }));
-  }, [orders, filters.selectedMonth]);
+      .map((ym) => ({ value: ym, label: formatMonthLabel(ym, lang) }));
+  }, [orders, filters.selectedMonth, lang]);
 
   const garages = useMemo(
     () => Array.from(new Set(orders.map((o) => o.garage).filter(Boolean))).sort(),
@@ -102,49 +111,49 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
     if (filters.plateKey) {
       chips.push({
         key: 'plate',
-        label: `Biển số: ${filters.plateKey}`,
+        label: `${t.filters.plateLabel}: ${filters.plateKey}`,
         clear: () => onChange({ plateKey: '' }),
       });
     }
     if (filters.vehicleType) {
       chips.push({
         key: 'vtype',
-        label: `Loại xe: ${filters.vehicleType}`,
+        label: `${t.filters.typeLabel}: ${translateVehicleType(filters.vehicleType, lang)}`,
         clear: () => onChange({ vehicleType: '' }),
       });
     }
     if (filters.department) {
       chips.push({
         key: 'dept',
-        label: `Bộ phận: ${filters.department}`,
+        label: `${lang === 'th' ? 'แผนก' : 'Bộ phận'}: ${translateDepartment(filters.department, lang)}`,
         clear: () => onChange({ department: '' }),
       });
     }
     if (filters.garage) {
       chips.push({
         key: 'garage',
-        label: `Gara: ${filters.garage}`,
+        label: `${lang === 'th' ? 'อู่ซ่อม' : 'Gara'}: ${filters.garage}`,
         clear: () => onChange({ garage: '' }),
       });
     }
     if (filters.category) {
       chips.push({
         key: 'cat',
-        label: `Nhóm: ${filters.category}`,
+        label: `${lang === 'th' ? 'หมวดหมู่' : 'Nhóm'}: ${translateCategory(filters.category, lang)}`,
         clear: () => onChange({ category: '' }),
       });
     }
     if (filters.serviceType) {
       chips.push({
         key: 'stype',
-        label: `Loại BD: ${filters.serviceType}`,
+        label: `${lang === 'th' ? 'ประเภท' : 'Loại BD'}: ${translateServiceType(filters.serviceType, lang)}`,
         clear: () => onChange({ serviceType: '' }),
       });
     }
     if (filters.action) {
       chips.push({
         key: 'action',
-        label: `Hành động: ${filters.action}`,
+        label: `${t.filters.actionLabel}: ${translateAction(filters.action, lang)}`,
         clear: () => onChange({ action: '' }),
       });
     }
@@ -153,7 +162,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
         key: 'po',
         label:
           filters.poNumber === '__MISSING__'
-            ? 'PO: Chưa có số PO'
+            ? `PO: ${lang === 'th' ? 'ยังไม่มีเลขที่ PO' : 'Chưa có số PO'}`
             : `PO: ${filters.poNumber}`,
         clear: () => onChange({ poNumber: '' }),
       });
@@ -161,18 +170,18 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
     if (filters.searchQuery.trim()) {
       chips.push({
         key: 'q',
-        label: `Tìm: "${filters.searchQuery.trim()}"`,
+        label: `${lang === 'th' ? 'ค้นหา' : 'Tìm'}: "${filters.searchQuery.trim()}"`,
         clear: () => onChange({ searchQuery: '' }),
       });
     }
     return chips;
-  }, [filters, onChange]);
+  }, [filters, onChange, lang, t]);
 
   const renderAdvancedFields = () => (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Biển số xe
+          {lang === 'th' ? 'ทะเบียนรถ' : 'Biển số xe'}
         </label>
         <PlateInput
           vehicles={vehicles}
@@ -180,23 +189,23 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
           onChange={(plate) => onChange({ plateKey: plate })}
           showPlatePreview={false}
           compact
-          placeholder="Gõ biển số..."
+          placeholder={lang === 'th' ? 'พิมพ์ทะเบียนรถ...' : 'Gõ biển số...'}
         />
       </div>
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Loại xe
+          {t.filters.typeLabel}
         </label>
         <select
           value={filters.vehicleType}
           onChange={(e) => onChange({ vehicleType: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả loại xe</option>
-          {vehicleTypeOptions.map((t) => (
-            <option key={t} value={t}>
-              {t}
+          <option value="">{lang === 'th' ? 'ประเภทรถทั้งหมด' : 'Tất cả loại xe'}</option>
+          {vehicleTypeOptions.map((vt) => (
+            <option key={vt} value={vt}>
+              {translateVehicleType(vt, lang)}
             </option>
           ))}
         </select>
@@ -204,17 +213,17 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Bộ phận / Khu vực
+          {lang === 'th' ? 'หน่วยงาน / พื้นที่' : 'Bộ phận / Khu vực'}
         </label>
         <select
           value={filters.department}
           onChange={(e) => onChange({ department: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả bộ phận</option>
+          <option value="">{lang === 'th' ? 'ทุกแผนก' : 'Tất cả bộ phận'}</option>
           {DEPARTMENTS.map((d) => (
             <option key={d} value={d}>
-              {d}
+              {translateDepartment(d, lang)}
             </option>
           ))}
         </select>
@@ -222,14 +231,14 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Gara / Xưởng dịch vụ
+          {lang === 'th' ? 'อู่ซ่อมรถ / ศูนย์บริการ' : 'Gara / Xưởng dịch vụ'}
         </label>
         <select
           value={filters.garage}
           onChange={(e) => onChange({ garage: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả gara</option>
+          <option value="">{lang === 'th' ? 'ทุกอู่ซ่อมรถ' : 'Tất cả gara'}</option>
           {garages.map((g) => (
             <option key={g} value={g}>
               {g}
@@ -240,17 +249,17 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Nhóm hạng mục
+          {t.filters.categoryLabel}
         </label>
         <select
           value={filters.category}
           onChange={(e) => onChange({ category: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả nhóm hạng mục</option>
+          <option value="">{lang === 'th' ? 'ทุกหมวดหมู่งานซ่อม' : 'Tất cả nhóm hạng mục'}</option>
           {MAINTENANCE_CATEGORIES.map((c) => (
             <option key={c} value={c}>
-              {c}
+              {translateCategory(c, lang)}
             </option>
           ))}
         </select>
@@ -258,17 +267,17 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Loại bảo dưỡng
+          {t.filters.serviceTypeLabel}
         </label>
         <select
           value={filters.serviceType}
           onChange={(e) => onChange({ serviceType: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả loại bảo dưỡng</option>
+          <option value="">{lang === 'th' ? 'ทุกประเภทการซ่อม' : 'Tất cả loại bảo dưỡng'}</option>
           {SERVICE_TYPES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {translateServiceType(s, lang)}
             </option>
           ))}
         </select>
@@ -276,30 +285,34 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Hành động
+          {t.filters.actionLabel}
         </label>
         <select
           value={filters.action}
           onChange={(e) => onChange({ action: e.target.value as '' | MaintenanceAction })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs text-slate-900"
         >
-          <option value="">Tất cả (Sửa chữa & Thay thế)</option>
-          <option value="THAY THẾ">THAY THẾ</option>
-          <option value="SỬA CHỮA">SỬA CHỮA</option>
+          <option value="">
+            {lang === 'th' ? 'ทั้งหมด (ซ่อมแซมและเปลี่ยนอะไหล่)' : 'Tất cả (Sửa chữa & Thay thế)'}
+          </option>
+          <option value="THAY THẾ">{translateAction('THAY THẾ', lang)}</option>
+          <option value="SỬA CHỮA">{translateAction('SỬA CHỮA', lang)}</option>
         </select>
       </div>
 
       <div className="min-w-0">
         <label className="block text-xs font-semibold text-slate-700 mb-1">
-          Số PO (theo hạng mục)
+          {lang === 'th' ? 'เลขที่ PO (ตามรายการย่อย)' : 'Số PO (theo hạng mục)'}
         </label>
         <select
           value={filters.poNumber}
           onChange={(e) => onChange({ poNumber: e.target.value })}
           className="glass-input w-full min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs font-mono text-slate-900"
         >
-          <option value="">Tất cả số PO</option>
-          <option value="__MISSING__">⚠ Hạng mục chưa có PO</option>
+          <option value="">{lang === 'th' ? 'เลขที่ PO ทั้งหมด' : 'Tất cả số PO'}</option>
+          <option value="__MISSING__">
+            {lang === 'th' ? '⚠ รายการที่ยังไม่มีเลข PO' : '⚠ Hạng mục chưa có PO'}
+          </option>
           {poOptions.map((po) => (
             <option key={po} value={po}>
               {po}
@@ -313,7 +326,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
   return (
     <>
       <section
-        aria-label="Bộ lọc toàn cục"
+        aria-label={lang === 'th' ? 'ตัวกรองข้อมูลหลัก' : 'Bộ lọc toàn cục'}
         className="glass-panel-strong rounded-2xl p-3.5 sm:p-4 no-print space-y-2.5 w-full min-w-0"
       >
         {/* Controls Row: Mobile stacks cleanly; Desktop wraps horizontally */}
@@ -323,10 +336,10 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
             <div className="grid grid-cols-4 md:inline-flex items-center p-1.5 rounded-2xl glass-segment w-full md:w-auto gap-1.5">
               {(
                 [
-                  { id: 'month', label: 'Tháng' },
-                  { id: 'quarter', label: 'Quý này' },
-                  { id: 'year', label: 'Năm nay' },
-                  { id: 'custom', label: 'Tùy chọn' },
+                  { id: 'month', label: t.filters.presetMonth },
+                  { id: 'quarter', label: t.filters.presetQuarter },
+                  { id: 'year', label: t.filters.presetYear },
+                  { id: 'custom', label: t.filters.presetCustom },
                 ] as Array<{ id: PeriodPreset; label: string }>
               ).map((opt) => (
                 <button
@@ -350,7 +363,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 <div className="relative flex items-center w-full md:w-auto md:min-w-[164px]">
                   <Calendar className="w-4 h-4 text-blue-600 absolute left-3 pointer-events-none z-10" />
                   <select
-                    aria-label="Chọn tháng báo cáo"
+                    aria-label={lang === 'th' ? 'เลือกเดือนรายงาน' : 'Chọn tháng báo cáo'}
                     value={filters.selectedMonth}
                     onChange={(e) => onChange({ selectedMonth: e.target.value })}
                     className="glass-input w-full min-h-[44px] md:min-h-[38px] pl-9 pr-7 rounded-xl text-sm md:text-xs font-semibold text-slate-900"
@@ -368,7 +381,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 md:flex md:items-center gap-2 w-full md:w-auto">
                   <input
                     type="date"
-                    aria-label="Từ ngày"
+                    aria-label={t.filters.dateFrom}
                     value={filters.customStartDate}
                     onChange={(e) => onChange({ customStartDate: e.target.value })}
                     className="glass-input w-full md:w-auto min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs font-mono"
@@ -376,7 +389,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                   <span className="hidden md:inline text-xs text-slate-500">→</span>
                   <input
                     type="date"
-                    aria-label="Đến ngày"
+                    aria-label={t.filters.dateTo}
                     value={filters.customEndDate}
                     onChange={(e) => onChange({ customEndDate: e.target.value })}
                     className="glass-input w-full md:w-auto min-h-[44px] md:min-h-[38px] px-3 rounded-xl text-sm md:text-xs font-mono"
@@ -395,7 +408,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 }`}
               >
                 <SlidersHorizontal className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
-                <span>Bộ lọc chi tiết</span>
+                <span>{lang === 'th' ? 'ตัวกรองละเอียด' : 'Bộ lọc chi tiết'}</span>
                 {activeChips.length > 0 && (
                   <span className="ml-0.5 font-mono text-[11px] bg-blue-600 text-white rounded-md px-1.5 py-0.5 leading-none">
                     {activeChips.length}
@@ -413,7 +426,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 rounded-xl text-sm md:text-xs font-semibold text-slate-800 glass-tile transition-all whitespace-nowrap shrink-0 touch-press"
             >
               <Printer className="w-4 h-4 md:w-3.5 md:h-3.5 text-slate-600 shrink-0" />
-              <span>Xuất PDF</span>
+              <span>{t.header.exportPdf}</span>
             </button>
 
             <button
@@ -422,7 +435,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               className="w-full md:w-auto inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[38px] px-3.5 rounded-xl text-sm md:text-xs font-semibold text-white bg-linear-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 border border-emerald-500/40 shadow-md shadow-emerald-700/20 transition-all whitespace-nowrap shrink-0 touch-press"
             >
               <FileSpreadsheet className="w-4 h-4 md:w-3.5 md:h-3.5 shrink-0" />
-              <span>Xuất Excel</span>
+              <span>{lang === 'th' ? 'ส่งออก Excel' : 'Xuất Excel'}</span>
             </button>
           </div>
         </div>
@@ -440,7 +453,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
             <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 mr-0.5 whitespace-nowrap">
                 <Filter className="w-3.5 h-3.5 shrink-0" />
-                Đang lọc:
+                {t.filters.activeFilterPrefix}
               </span>
               {activeChips.map((chip) => (
                 <button
@@ -459,7 +472,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 className="inline-flex items-center gap-1 min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold text-red-700 hover:bg-red-500/10 transition-colors whitespace-nowrap"
               >
                 <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                Xóa tất cả
+                {lang === 'th' ? 'ล้างทั้งหมด' : 'Xóa tất cả'}
               </button>
             </div>
           )}
@@ -467,11 +480,18 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
           {/* Sync Status Line + Demo Toggle */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-slate-700 ml-auto">
             <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-              <span className="relative flex h-2 w-2 shrink-0" title="Đang kết nối dữ liệu thời gian thực">
+              <span
+                className="relative flex h-2 w-2 shrink-0"
+                title={
+                  lang === 'th'
+                    ? 'กำลังเชื่อมต่อข้อมูลแบบเรียลไทม์'
+                    : 'Đang kết nối dữ liệu thời gian thực'
+                }
+              >
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <span>Cập nhật lần cuối:</span>
+              <span>{lang === 'th' ? 'อัปเดตล่าสุด:' : 'Cập nhật lần cuối:'}</span>
               <strong className="font-mono font-bold text-slate-900 tabular-nums">
                 {formatDateTimeVN(lastUpdated)}
               </strong>
@@ -483,7 +503,7 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
               className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-blue-700 hover:bg-blue-600/10 font-semibold whitespace-nowrap transition-colors touch-press"
             >
               <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${isSyncing ? 'animate-spin' : ''}`} />
-              <span>Làm mới</span>
+              <span>{lang === 'th' ? 'รีเฟรช' : 'Làm mới'}</span>
             </button>
 
             {onToggleDemoMode && (
@@ -492,14 +512,18 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 role="switch"
                 aria-checked={demoMode}
                 onClick={onToggleDemoMode}
-                title="Bật để xem thử biểu đồ & báo cáo mẫu (không lưu vào Supabase)"
+                title={
+                  lang === 'th'
+                    ? 'เปิดเพื่อดูตัวอย่างกราฟและรายงานจำลอง (ไม่บันทึกลงฐานข้อมูลจริง)'
+                    : 'Bật để xem thử biểu đồ & báo cáo mẫu (không lưu vào Supabase)'
+                }
                 className={`inline-flex items-center gap-2 px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap transition-all touch-press ${
                   demoMode
                     ? 'bg-indigo-600/12 border-indigo-400/45 text-indigo-900 shadow-xs'
                     : 'bg-white/60 border-white/85 text-slate-700 hover:text-slate-950 hover:bg-white/85'
                 }`}
               >
-                <span>Chế độ dữ liệu mẫu</span>
+                <span>{lang === 'th' ? 'โหมดข้อมูลตัวอย่าง' : 'Chế độ dữ liệu mẫu'}</span>
                 <span
                   className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
                     demoMode ? 'bg-indigo-600' : 'bg-slate-300'
@@ -532,16 +556,18 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
             <div className="px-4 py-3 border-b border-white/75 flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-base font-extrabold text-slate-950 truncate">
-                  Bộ lọc chi tiết
+                  {lang === 'th' ? 'ตัวกรองละเอียด' : 'Bộ lọc chi tiết'}
                 </h3>
                 <p className="text-xs text-slate-600">
-                  Lọc theo biển số, loại xe, bộ phận, gara, hạng mục hoặc số PO
+                  {lang === 'th'
+                    ? 'กรองตามทะเบียนรถ ประเภทรถ แผนก อู่ซ่อม หมวดหมู่ หรือเลขที่ PO'
+                    : 'Lọc theo biển số, loại xe, bộ phận, gara, hạng mục hoặc số PO'}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAdvanced(false)}
-                aria-label="Đóng bộ lọc chi tiết"
+                aria-label={lang === 'th' ? 'ปิดตัวกรองละเอียด' : 'Đóng bộ lọc chi tiết'}
                 className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center rounded-xl glass-tile text-slate-600 shrink-0"
               >
                 <X className="w-5 h-5" />
@@ -558,14 +584,14 @@ export const GlobalFilterBar: React.FC<GlobalFilterBarProps> = ({
                 }}
                 className="flex-1 min-h-[44px] px-3 rounded-xl bg-slate-200/80 text-slate-800 text-sm font-semibold"
               >
-                Xóa bộ lọc
+                {lang === 'th' ? 'ล้างตัวกรอง' : 'Xóa bộ lọc'}
               </button>
               <button
                 type="button"
                 onClick={() => setShowAdvanced(false)}
                 className="flex-1 min-h-[44px] px-4 rounded-xl glass-button-primary text-white text-sm font-bold"
               >
-                Áp dụng
+                {lang === 'th' ? 'นำไปใช้' : 'Áp dụng'}
               </button>
             </div>
           </div>

@@ -2,6 +2,7 @@ import React from 'react';
 import { ChevronRight, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { AlertItem } from '../utils/analytics';
 import { GlobalFilters } from '../types';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface PriorityAlertsPanelProps {
   alerts: AlertItem[];
@@ -17,34 +18,35 @@ export const PriorityAlertsPanel: React.FC<PriorityAlertsPanelProps> = ({
   onApplyFilter,
   headerAction,
 }) => {
+  const { t } = useLanguage();
   const registrationAlerts = alerts.filter((a) => a.category === 'registration');
-  const expiredCount = registrationAlerts.filter((a) =>
-    a.title.toLowerCase().includes('quá hạn')
+  const expiredCount = registrationAlerts.filter(
+    (a) => a.isExpired ?? a.title.toLowerCase().includes('quá hạn')
   ).length;
   const upcomingCount = registrationAlerts.length - expiredCount;
 
   return (
     <section
-      aria-label="Góc Cảnh Báo Khẩn"
+      aria-label={t.alerts.title}
       className="glass-panel rounded-2xl p-4 sm:p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="fluid-section-title font-extrabold text-slate-950">
-              Góc Cảnh Báo Khẩn ({registrationAlerts.length})
+              {t.alerts.title} ({registrationAlerts.length})
             </h2>
             {registrationAlerts.length > 0 && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-linear-to-r from-red-600 to-rose-600 text-white text-[11px] font-extrabold shadow-xs whitespace-nowrap">
                 <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
-                {expiredCount > 0 ? `${expiredCount} quá hạn` : ''}
+                {expiredCount > 0 ? `${expiredCount} ${t.alerts.expiredShort}` : ''}
                 {expiredCount > 0 && upcomingCount > 0 ? ' · ' : ''}
-                {upcomingCount > 0 ? `${upcomingCount} sắp hết hạn` : ''}
+                {upcomingCount > 0 ? `${upcomingCount} ${t.alerts.expiringSoonShort}` : ''}
               </span>
             )}
           </div>
           <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-            Danh sách các xe đã quá hạn hoặc sắp đến hạn đăng kiểm (≤ 30 ngày) cần ưu tiên xử lý ngay
+            {t.alerts.subtitle}
           </p>
         </div>
 
@@ -57,16 +59,16 @@ export const PriorityAlertsPanel: React.FC<PriorityAlertsPanelProps> = ({
             <ShieldCheck className="w-5 h-5" />
           </div>
           <p className="text-xs font-bold text-emerald-950">
-            Không có xe nào quá hạn hoặc sắp hết hạn đăng kiểm.
+            {t.alerts.emptyTitle}
           </p>
           <p className="text-[11px] text-emerald-800 mt-0.5">
-            Toàn bộ phương tiện hiện đang còn hiệu lực đăng kiểm an toàn (&gt; 30 ngày).
+            {t.alerts.emptyDesc}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {registrationAlerts.map((al) => {
-            const isExpired = al.title.toLowerCase().includes('quá hạn');
+            const isExpired = al.isExpired ?? al.title.toLowerCase().includes('quá hạn');
             return (
               <button
                 key={al.id}
@@ -99,7 +101,7 @@ export const PriorityAlertsPanel: React.FC<PriorityAlertsPanelProps> = ({
                             : 'bg-amber-500 text-white'
                         }`}
                       >
-                        {isExpired ? 'ĐÃ QUÁ HẠN ĐĂNG KIỂM' : 'SẮP HẾT HẠN ĐĂNG KIỂM'}
+                        {isExpired ? t.alerts.badgeExpired : t.alerts.badgeSoon}
                       </span>
                     </div>
                     <div className="text-xs sm:text-[13px] font-bold text-slate-950 leading-snug break-words">

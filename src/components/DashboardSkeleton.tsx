@@ -1,7 +1,14 @@
 import React from 'react';
+import { useLanguage } from '../contexts/LanguageContext';
 
-export const DashboardSkeleton: React.FC = () => (
-  <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Đang tải dữ liệu">
+export const DashboardSkeleton: React.FC = () => {
+  const { lang } = useLanguage();
+  return (
+  <div
+    className="space-y-4 animate-pulse"
+    aria-busy="true"
+    aria-label={lang === 'th' ? 'กำลังโหลดข้อมูล' : 'Đang tải dữ liệu'}
+  >
     {/* 4 KPI Cards Skeleton */}
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
       {[0, 1, 2, 3].map((i) => (
@@ -55,4 +62,5 @@ export const DashboardSkeleton: React.FC = () => (
       </div>
     </div>
   </div>
-);
+  );
+};

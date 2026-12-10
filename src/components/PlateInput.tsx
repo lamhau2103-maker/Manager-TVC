@@ -24,6 +24,13 @@ import {
   resolveDepartmentInput,
 } from '../utils/departments';
 import { DepartmentSelectField } from './DepartmentSelectField';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  translateDepartment,
+  translateDriverLabel,
+  translateVehicleStatus,
+  translateVehicleType,
+} from '../i18n/translations';
 
 export interface PlateInputProps {
   vehicles: Vehicle[];
@@ -94,7 +101,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
   onChange,
   onSelectVehicle,
   onQuickCreateVehicle,
-  placeholder = 'VD: 51A-000.00 hoặc 51a00000',
+  placeholder,
   showPlatePreview = true,
   allowQuickCreate = false,
   allowCustomFormatOverride = true,
@@ -104,6 +111,13 @@ export const PlateInput: React.FC<PlateInputProps> = ({
   label,
   id,
 }) => {
+  const { lang } = useLanguage();
+  const effectivePlaceholder =
+    placeholder ??
+    (lang === 'th'
+      ? 'เช่น 51A-000.00 หรือ 51a00000'
+      : 'VD: 51A-000.00 hoặc 51a00000');
+
   const [isOpen, setIsOpen] = useState(false);
   const [highlightIdx, setHighlightIdx] = useState(0);
   const [overrideInvalid, setOverrideInvalid] = useState(false);
@@ -213,20 +227,24 @@ export const PlateInput: React.FC<PlateInputProps> = ({
     setQDeptError('');
     const resolvedType = qTypePreset === '__CUSTOM__' ? qCustomType.trim() : qTypePreset;
     if (!resolvedType) {
-      setQError('Vui lòng nhập loại xe.');
+      setQError(lang === 'th' ? 'กรุณากรอกประเภทรถ' : 'Vui lòng nhập loại xe.');
       return;
     }
 
     let resolvedDept = qDept;
     if (qDept === CUSTOM_DEPARTMENT_VALUE) {
-      const check = resolveDepartmentInput(qCustomDept, departmentOptions);
+      const check = resolveDepartmentInput(qCustomDept, departmentOptions, lang);
       if (!check.ok) {
         setQDeptError(check.error);
         return;
       }
       resolvedDept = check.value;
     } else if (!resolvedDept.trim()) {
-      setQDeptError('Vui lòng chọn hoặc nhập bộ phận / khu vực.');
+      setQDeptError(
+        lang === 'th'
+          ? 'กรุณาเลือกหรือกรอกแผนก / พื้นที่'
+          : 'Vui lòng chọn hoặc nhập bộ phận / khu vực.'
+      );
       return;
     }
 
@@ -297,7 +315,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
           onFocus={() => setIsOpen(true)}
           onChange={handleInputChange}
           onKeyDown={handleKeyDown}
-          placeholder={placeholder}
+          placeholder={effectivePlaceholder}
           className={`w-full bg-transparent outline-none uppercase font-mono font-bold tracking-wider text-slate-900 placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 ${
             compact ? 'text-xs' : 'text-base'
           }`}
@@ -311,7 +329,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
               setShowQuickForm(false);
               inputRef.current?.focus();
             }}
-            aria-label="Xóa biển số"
+            aria-label={lang === 'th' ? 'ล้างทะเบียนรถ' : 'Xóa biển số'}
             className="p-1 text-slate-400 hover:text-slate-700 rounded-md transition-colors shrink-0"
           >
             <X className="w-4 h-4" />
@@ -323,7 +341,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
             setIsOpen((o) => !o);
             inputRef.current?.focus();
           }}
-          aria-label="Mở danh sách biển số"
+          aria-label={lang === 'th' ? 'เปิดรายการทะเบียนรถ' : 'Mở danh sách biển số'}
           className="p-1 text-slate-400 hover:text-blue-700 rounded-md transition-colors shrink-0 ml-0.5"
         >
           <ChevronDown
@@ -337,7 +355,9 @@ export const PlateInput: React.FC<PlateInputProps> = ({
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-red-600">
           <span className="inline-flex items-center gap-1 font-medium">
             <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-            Biển số chưa đúng định dạng chuẩn (VD: 51A-000.00)
+            {lang === 'th'
+              ? 'รูปแบบทะเบียนรถยังไม่ตรงมาตรฐาน (เช่น 51A-000.00)'
+              : 'Biển số chưa đúng định dạng chuẩn (VD: 51A-000.00)'}
           </span>
           {allowCustomFormatOverride && (
             <button
@@ -345,7 +365,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
               onClick={() => setOverrideInvalid(true)}
               className="text-blue-700 hover:text-blue-900 font-semibold underline underline-offset-2 whitespace-nowrap"
             >
-              Vẫn dùng biển số này
+              {lang === 'th' ? 'ใช้ทะเบียนนี้ต่อไป' : 'Vẫn dùng biển số này'}
             </button>
           )}
         </div>
@@ -359,11 +379,15 @@ export const PlateInput: React.FC<PlateInputProps> = ({
             {exactMatch ? (
               <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
                 <Check className="w-3.5 h-3.5 shrink-0" />
-                {exactMatch.type} · {exactMatch.driver_name} · {formatKm(exactMatch.current_km)}
+                {translateVehicleType(exactMatch.type, lang)} ·{' '}
+                {translateDriverLabel(exactMatch.driver_name, lang)} ·{' '}
+                {formatKm(exactMatch.current_km, lang)}
               </span>
             ) : (
               <span className="text-slate-500">
-                Xem trước biển số Việt Nam ({plateKey})
+                {lang === 'th'
+                  ? `ตัวอย่างป้ายทะเบียน (${plateKey})`
+                  : `Xem trước biển số Việt Nam (${plateKey})`}
               </span>
             )}
           </div>
@@ -401,18 +425,21 @@ export const PlateInput: React.FC<PlateInputProps> = ({
                           <span className="font-mono font-bold text-sm text-slate-900">
                             {veh.plate}
                           </span>
-                          <span className="text-xs text-slate-600 break-words">· {veh.type}</span>
+                          <span className="text-xs text-slate-600 break-words">
+                            · {translateVehicleType(veh.type, lang)}
+                          </span>
                         </div>
                         <div className="text-xs text-slate-600 break-words mt-0.5">
-                          {veh.driver_name} · {veh.department}
+                          {translateDriverLabel(veh.driver_name, lang)} ·{' '}
+                          {translateDepartment(veh.department, lang)}
                         </div>
                       </div>
                       <div className="text-right shrink-0">
                         <div className="font-mono text-xs font-semibold text-slate-700 tabular-nums">
-                          {formatKm(veh.current_km)}
+                          {formatKm(veh.current_km, lang)}
                         </div>
                         <div className={`text-[11px] font-medium ${statusColor}`}>
-                          {veh.status}
+                          {translateVehicleStatus(veh.status, lang)}
                         </div>
                       </div>
                     </button>
@@ -422,7 +449,17 @@ export const PlateInput: React.FC<PlateInputProps> = ({
             </ul>
           ) : (
             <div className="px-3.5 py-3 text-xs text-slate-500">
-              Không tìm thấy biển số khớp với <strong className="font-mono text-slate-800">{value}</strong>.
+              {lang === 'th' ? (
+                <>
+                  ไม่พบทะเบียนรถที่ตรงกับ{' '}
+                  <strong className="font-mono text-slate-800">{value}</strong>
+                </>
+              ) : (
+                <>
+                  Không tìm thấy biển số khớp với{' '}
+                  <strong className="font-mono text-slate-800">{value}</strong>.
+                </>
+              )}
             </div>
           )}
 
@@ -439,7 +476,9 @@ export const PlateInput: React.FC<PlateInputProps> = ({
                 className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Thêm xe mới với biển số {formatVietnamesePlate(value)}
+                {lang === 'th'
+                  ? `เพิ่มรถใหม่ทะเบียน ${formatVietnamesePlate(value)}`
+                  : `Thêm xe mới với biển số ${formatVietnamesePlate(value)}`}
               </button>
             </div>
           )}
@@ -451,7 +490,8 @@ export const PlateInput: React.FC<PlateInputProps> = ({
         <div className="mt-2.5 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80">
           <div className="flex items-center justify-between mb-2.5">
             <h4 className="text-xs font-bold text-blue-950">
-              Thêm nhanh xe mới: <span className="font-mono">{formatVietnamesePlate(value)}</span>
+              {lang === 'th' ? 'เพิ่มรถใหม่ด่วน:' : 'Thêm nhanh xe mới:'}{' '}
+              <span className="font-mono">{formatVietnamesePlate(value)}</span>
             </h4>
             <button
               type="button"
@@ -468,46 +508,54 @@ export const PlateInput: React.FC<PlateInputProps> = ({
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Loại xe</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                {lang === 'th' ? 'ประเภทรถ' : 'Loại xe'}
+              </label>
               <select
                 value={qTypePreset}
                 onChange={(e) => setQTypePreset(e.target.value)}
                 className="glass-input w-full h-9 px-2.5 rounded-lg text-xs"
               >
-                {VEHICLE_TYPE_PRESETS.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {VEHICLE_TYPE_PRESETS.map((vt) => (
+                  <option key={vt} value={vt}>
+                    {translateVehicleType(vt, lang)}
                   </option>
                 ))}
-                <option value="__CUSTOM__">Khác (tự điền)...</option>
+                <option value="__CUSTOM__">
+                  {lang === 'th' ? 'อื่นๆ (ระบุเอง)...' : 'Khác (tự điền)...'}
+                </option>
               </select>
               {qTypePreset === '__CUSTOM__' && (
                 <input
                   type="text"
                   value={qCustomType}
                   onChange={(e) => setQCustomType(e.target.value)}
-                  placeholder="Nhập loại xe..."
+                  placeholder={lang === 'th' ? 'กรอกประเภทรถ...' : 'Nhập loại xe...'}
                   className="glass-input w-full h-9 px-2.5 rounded-lg text-xs mt-1.5"
                 />
               )}
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Hãng / Model</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                {lang === 'th' ? 'ยี่ห้อ / รุ่นรถ' : 'Hãng / Model'}
+              </label>
               <input
                 type="text"
                 value={qBrand}
                 onChange={(e) => setQBrand(e.target.value)}
-                placeholder="VD: Toyota Fortuner..."
+                placeholder={lang === 'th' ? 'เช่น Toyota Fortuner...' : 'VD: Toyota Fortuner...'}
                 className="glass-input w-full h-9 px-2.5 rounded-lg text-xs"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">Tài xế phụ trách</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                {lang === 'th' ? 'พนักงานขับรถผู้รับผิดชอบ' : 'Tài xế phụ trách'}
+              </label>
               <input
                 type="text"
                 value={qDriver}
                 onChange={(e) => setQDriver(e.target.value)}
-                placeholder="Họ và tên tài xế"
+                placeholder={lang === 'th' ? 'ชื่อ-นามสกุล พนักงานขับรถ' : 'Họ và tên tài xế'}
                 className="glass-input w-full h-9 px-2.5 rounded-lg text-xs"
               />
             </div>
@@ -534,7 +582,7 @@ export const PlateInput: React.FC<PlateInputProps> = ({
             />
             <div className="sm:col-span-2">
               <label className="block text-[11px] font-medium text-slate-600 mb-1">
-                Ngày hạn cuối đăng kiểm
+                {lang === 'th' ? 'วันครบกำหนดตรวจสภาพรถ' : 'Ngày hạn cuối đăng kiểm'}
               </label>
               <input
                 type="date"
@@ -550,14 +598,14 @@ export const PlateInput: React.FC<PlateInputProps> = ({
               onClick={() => setShowQuickForm(false)}
               className="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-lg"
             >
-              Hủy
+              {lang === 'th' ? 'ยกเลิก' : 'Hủy'}
             </button>
             <button
               type="button"
               onClick={handleQuickCreateSubmit}
               className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
             >
-              Lưu xe & Chọn ngay
+              {lang === 'th' ? 'บันทึกรถและเลือกทันที' : 'Lưu xe & Chọn ngay'}
             </button>
           </div>
         </div>

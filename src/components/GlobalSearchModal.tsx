@@ -3,6 +3,14 @@ import { ArrowRight, Clock, FileText, Search, Truck, X } from 'lucide-react';
 import { MaintenanceItem, MaintenanceOrder, Vehicle } from '../types';
 import { normalizePlateKey } from '../utils/plate';
 import { formatKm, formatVND } from '../utils/format';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  translateBrandModel,
+  translateCategory,
+  translateDepartment,
+  translateDriverLabel,
+  translateVehicleType,
+} from '../i18n/translations';
 
 interface GlobalSearchModalProps {
   isOpen: boolean;
@@ -27,6 +35,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
   onFilterByPo,
   onFilterBySearch,
 }) => {
+  const { lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -143,14 +152,18 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nhập biển số (VD: 61c12345), số PO, hạng mục hoặc tên tài xế..."
+            placeholder={
+              lang === 'th'
+                ? 'พิมพ์ทะเบียนรถ (เช่น 61c12345), เลขที่ PO, รายการซ่อม หรือชื่อคนขับ...'
+                : 'Nhập biển số (VD: 61c12345), số PO, hạng mục hoặc tên tài xế...'
+            }
             className="w-full min-h-[40px] bg-transparent outline-none text-base text-slate-900 placeholder:text-slate-400"
           />
           <button
             type="button"
             onClick={onClose}
             className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-500 hover:text-slate-800 rounded-xl shrink-0"
-            aria-label="Đóng tìm kiếm"
+            aria-label={lang === 'th' ? 'ปิดหน้าต่างค้นหา' : 'Đóng tìm kiếm'}
           >
             <X className="w-5 h-5" />
           </button>
@@ -161,7 +174,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200/60 flex items-center gap-2 scroll-snap-x">
             <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 whitespace-nowrap shrink-0">
               <Clock className="w-3.5 h-3.5" />
-              Tìm gần đây:
+              {lang === 'th' ? 'ค้นหาล่าสุด:' : 'Tìm gần đây:'}
             </span>
             {recentPlates.map((plate) => {
               const veh = vehicles.find(
@@ -192,7 +205,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {/* Matched vehicles */}
           <div>
             <div className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500">
-              Hồ sơ xe ({matchedVehicles.length}) — Chạm hoặc nhấn Enter để mở
+              {lang === 'th'
+                ? `ประวัติยานพาหนะ (${matchedVehicles.length}) — แตะหรือกด Enter เพื่อเปิด`
+                : `Hồ sơ xe (${matchedVehicles.length}) — Chạm hoặc nhấn Enter để mở`}
             </div>
             {matchedVehicles.length > 0 ? (
               <div className="space-y-1">
@@ -219,12 +234,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                             {v.plate}
                           </span>
                           <span className="text-xs text-slate-600 break-words">
-                            · {v.type}
-                            {v.brand_model ? ` · ${v.brand_model}` : ''}
+                            · {translateVehicleType(v.type, lang)}
+                            {v.brand_model ? ` · ${translateBrandModel(v.brand_model, lang)}` : ''}
                           </span>
                         </div>
                         <div className="text-xs text-slate-600 break-words mt-0.5">
-                          {v.driver_name} · {v.department} · {formatKm(v.current_km)}
+                          {translateDriverLabel(v.driver_name, lang)} ·{' '}
+                          {translateDepartment(v.department, lang)} ·{' '}
+                          {formatKm(v.current_km, lang)}
                         </div>
                       </div>
                     </div>
@@ -233,7 +250,9 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                 ))}
               </div>
             ) : (
-              <p className="px-2 py-2 text-xs text-slate-500">Không có xe nào khớp.</p>
+              <p className="px-2 py-2 text-xs text-slate-500">
+                {lang === 'th' ? 'ไม่พบรถที่ตรงกัน' : 'Không có xe nào khớp.'}
+              </p>
             )}
           </div>
 
@@ -241,7 +260,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {matchedPos.length > 0 && (
             <div>
               <div className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500">
-                Số PO ({matchedPos.length})
+                {lang === 'th' ? `เลขที่ PO (${matchedPos.length})` : `Số PO (${matchedPos.length})`}
               </div>
               <div className="space-y-1">
                 {matchedPos.map((p) => (
@@ -259,10 +278,12 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                       <span className="font-mono font-semibold text-sm text-slate-900 break-all">
                         {p.po}
                       </span>
-                      <span className="text-xs text-slate-500">({p.count} hạng mục)</span>
+                      <span className="text-xs text-slate-500">
+                        ({p.count} {lang === 'th' ? 'รายการ' : 'hạng mục'})
+                      </span>
                     </div>
                     <span className="font-mono text-xs font-semibold text-slate-800 tabular-nums shrink-0">
-                      {formatVND(p.total)}
+                      {formatVND(p.total, lang)}
                     </span>
                   </button>
                 ))}
@@ -274,7 +295,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
           {matchedItems.length > 0 && (
             <div>
               <div className="px-2 mb-1.5 text-[11px] font-semibold text-slate-500">
-                Hạng mục / Phụ tùng
+                {lang === 'th' ? 'รายการซ่อม / อะไหล่' : 'Hạng mục / Phụ tùng'}
               </div>
               <div className="space-y-1">
                 {matchedItems.map(({ item, plate }) => (
@@ -292,11 +313,11 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
                         {item.item_name}
                       </div>
                       <div className="text-xs text-slate-600 break-words">
-                        {plate} · {item.part_name || item.category}
+                        {plate} · {item.part_name || translateCategory(item.category, lang)}
                       </div>
                     </div>
                     <span className="font-mono text-xs font-semibold text-slate-800 tabular-nums shrink-0">
-                      {formatVND(item.amount)}
+                      {formatVND(item.amount, lang)}
                     </span>
                   </button>
                 ))}
@@ -306,8 +327,14 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
         </div>
 
         <div className="hidden sm:flex px-4 py-2 bg-slate-50/70 border-t border-slate-200/60 items-center justify-between text-[11px] text-slate-500">
-          <span>↑↓ để chọn · Enter để mở hồ sơ xe · Esc để đóng</span>
-          <span>Phím tắt: Ctrl+K hoặc /</span>
+          <span>
+            {lang === 'th'
+              ? '↑↓ เพื่อเลือก · Enter เพื่อเปิดประวัติรถ · Esc เพื่อปิด'
+              : '↑↓ để chọn · Enter để mở hồ sơ xe · Esc để đóng'}
+          </span>
+          <span>
+            {lang === 'th' ? 'คีย์ลัด: Ctrl+K หรือ /' : 'Phím tắt: Ctrl+K hoặc /'}
+          </span>
         </div>
         <div className="sm:hidden px-4 py-2.5 bg-white/80 border-t border-slate-200/60 safe-bottom">
           <button
@@ -315,7 +342,7 @@ export const GlobalSearchModal: React.FC<GlobalSearchModalProps> = ({
             onClick={onClose}
             className="w-full min-h-[44px] rounded-xl bg-slate-100 text-slate-700 text-sm font-semibold"
           >
-            Đóng
+            {lang === 'th' ? 'ปิด' : 'Đóng'}
           </button>
         </div>
       </div>

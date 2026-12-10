@@ -13,6 +13,7 @@ import {
 import { PeriodMetrics } from '../utils/analytics';
 import { Vehicle } from '../types';
 import { calcPctChange, daysBetween, formatVND, getLocalISODate } from '../utils/format';
+import { useLanguage } from '../contexts/LanguageContext';
 
 function useAnimatedNumber(target: number, durationMs = 440): number {
   const [display, setDisplay] = useState(target);
@@ -83,6 +84,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
   onFilterByMissingPo,
   onOpenVehiclesTab,
 }) => {
+  const { lang, t } = useLanguage();
   const animatedTotalCost = useAnimatedNumber(Math.round(currentMetrics.totalCost));
   const animatedServicedCount = useAnimatedNumber(currentMetrics.servicedVehicleCount, 360);
   const animatedOrderCount = useAnimatedNumber(currentMetrics.orderCount, 360);
@@ -90,7 +92,10 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
 
   if (isLoading) {
     return (
-      <section aria-label="Đang tải chỉ số tổng quan" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <section
+        aria-label={lang === 'th' ? 'กำลังโหลดตัวชี้วัดภาพรวม' : 'Đang tải chỉ số tổng quan'}
+        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
+      >
         {[0, 1, 2, 3].map((idx) => (
           <div
             key={idx}
@@ -138,9 +143,11 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
   const hasExpired = regExpiredCount > 0;
   const hasWarning = alertVehicleCount > 0;
 
+  const prevLabelDisplay = lang === 'th' ? prevLabel : prevLabel.toLowerCase();
+
   return (
     <section
-      aria-label="Chỉ số tổng quan bảo dưỡng"
+      aria-label={lang === 'th' ? 'ตัวชี้วัดภาพรวมการซ่อมบำรุง' : 'Chỉ số tổng quan bảo dưỡng'}
       className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5"
     >
       {/* Card 1: Tổng chi phí bảo dưỡng kỳ chọn */}
@@ -152,7 +159,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
         <div className="relative flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-700 truncate">
-              Tổng chi phí bảo dưỡng
+              {lang === 'th' ? 'ค่าใช้จ่ายซ่อมบำรุงรวม' : 'Tổng chi phí bảo dưỡng'}
             </div>
             <div className="text-[11px] font-medium text-slate-500 truncate mt-0.5">
               {periodLabel}
@@ -165,7 +172,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
 
         <div className="relative space-y-2 min-w-0">
           <div className="font-mono text-xl sm:text-2xl font-extrabold text-slate-950 tracking-tight tabular-nums truncate">
-            {formatVND(animatedTotalCost)}
+            {formatVND(animatedTotalCost, lang)}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
@@ -173,28 +180,30 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
               currentMetrics.totalCost > 0 ? (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-900 font-semibold text-[11px]">
                   <ArrowUpRight className="w-3.5 h-3.5 text-amber-700" />
-                  Mới phát sinh so với {prevLabel.toLowerCase()}
+                  {lang === 'th'
+                    ? `เกิดขึ้นใหม่เทียบกับ ${prevLabelDisplay}`
+                    : `Mới phát sinh so với ${prevLabelDisplay}`}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 text-slate-600 font-medium text-[11px]">
                   <Minus className="w-3.5 h-3.5 text-slate-400" />
-                  0% so với {prevLabel.toLowerCase()}
+                  0% {t.kpi.vsPrevLabel} {prevLabelDisplay}
                 </span>
               )
             ) : isCostDown ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-emerald-800 font-bold text-[11px] font-mono tabular-nums">
                 <ArrowDownRight className="w-3.5 h-3.5 text-emerald-600" />
-                -{absPct}% so với {prevLabel.toLowerCase()}
+                -{absPct}% {t.kpi.vsPrevLabel} {prevLabelDisplay}
               </span>
             ) : isCostUp ? (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-red-500/12 border border-red-500/25 text-red-800 font-bold text-[11px] font-mono tabular-nums">
                 <ArrowUpRight className="w-3.5 h-3.5 text-red-600" />
-                +{absPct}% so với {prevLabel.toLowerCase()}
+                +{absPct}% {t.kpi.vsPrevLabel} {prevLabelDisplay}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-slate-600 font-medium text-[11px]">
                 <Minus className="w-3.5 h-3.5 text-slate-400" />
-                0% so với {prevLabel.toLowerCase()}
+                0% {t.kpi.vsPrevLabel} {prevLabelDisplay}
               </span>
             )}
           </div>
@@ -210,10 +219,10 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
         <div className="relative flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-700 truncate">
-              Tiến độ bảo dưỡng đội xe
+              {t.kpi.fleetProgressTitle}
             </div>
             <div className="text-[11px] font-medium text-slate-500 truncate mt-0.5">
-              Số xe đã vào xưởng trong kỳ
+              {lang === 'th' ? 'จำนวนรถที่เข้าอู่ในช่วงนี้' : 'Số xe đã vào xưởng trong kỳ'}
             </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-linear-to-br from-teal-500 to-emerald-600 text-white shadow-md shadow-teal-600/25 ring-1 ring-white/40 flex items-center justify-center shrink-0">
@@ -225,7 +234,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
           <div className="flex items-baseline justify-between gap-2">
             <div className="font-mono text-xl sm:text-2xl font-extrabold text-slate-950 tabular-nums">
               {animatedServicedCount}/{totalVehicles}{' '}
-              <span className="text-sm font-bold text-slate-600">xe</span>
+              <span className="text-sm font-bold text-slate-600">{t.kpi.vehiclesWord}</span>
             </div>
             <span className="font-mono text-xs font-extrabold text-teal-800 px-2 py-0.5 rounded-md bg-teal-500/12 border border-teal-500/20 tabular-nums">
               {servicedPct}%
@@ -241,9 +250,15 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
             </div>
             <div className="text-[11px] font-medium text-slate-600 tabular-nums">
               {totalVehicles - currentMetrics.servicedVehicleCount > 0
-                ? `Còn ${totalVehicles - currentMetrics.servicedVehicleCount} xe chưa phát sinh bảo dưỡng`
+                ? lang === 'th'
+                  ? `เหลืออีก ${totalVehicles - currentMetrics.servicedVehicleCount} คันที่ยังไม่มีประวัติซ่อมบำรุง`
+                  : `Còn ${totalVehicles - currentMetrics.servicedVehicleCount} xe chưa phát sinh bảo dưỡng`
                 : totalVehicles > 0
-                ? '100% đội xe đã bảo dưỡng trong kỳ'
+                ? lang === 'th'
+                  ? 'บำรุงรักษาครบ 100% ทั้งกองรถในช่วงนี้'
+                  : '100% đội xe đã bảo dưỡng trong kỳ'
+                : lang === 'th'
+                ? 'ยังไม่มีรถในกองรถ'
                 : 'Chưa có xe trong đội'}
             </div>
           </div>
@@ -259,10 +274,10 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
         <div className="relative flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="text-xs font-bold text-slate-700 truncate">
-              Phiếu bảo dưỡng &amp; Mã PO
+              {lang === 'th' ? 'ใบแจ้งซ่อมและรหัส PO' : 'Phiếu bảo dưỡng & Mã PO'}
             </div>
             <div className="text-[11px] font-medium text-slate-500 truncate mt-0.5">
-              Chứng từ đang theo dõi
+              {lang === 'th' ? 'เอกสารที่กำลังติดตาม' : 'Chứng từ đang theo dõi'}
             </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-linear-to-br from-indigo-500 to-violet-600 text-white shadow-md shadow-indigo-600/25 ring-1 ring-white/40 flex items-center justify-center shrink-0">
@@ -275,17 +290,19 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
             <span className="text-xl sm:text-2xl font-extrabold text-slate-950">
               {animatedOrderCount}
             </span>
-            <span className="text-xs font-semibold text-slate-600">phiếu</span>
+            <span className="text-xs font-semibold text-slate-600">{t.kpi.ordersUnit}</span>
             <span className="text-slate-300">·</span>
             <span className="text-xl sm:text-2xl font-extrabold text-indigo-700">
               {animatedPoCount}
             </span>
-            <span className="text-xs font-semibold text-slate-600">mã PO</span>
+            <span className="text-xs font-semibold text-slate-600">
+              {lang === 'th' ? 'รหัส PO' : 'mã PO'}
+            </span>
           </div>
 
           <div className="text-[11px] flex flex-wrap items-center gap-1.5">
             <span className="text-slate-600 font-mono font-semibold tabular-nums">
-              {currentMetrics.itemCount} hạng mục
+              {currentMetrics.itemCount} {t.kpi.itemsWord}
             </span>
             {currentMetrics.missingPoItemCount > 0 ? (
               <button
@@ -293,15 +310,17 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
                 onClick={onFilterByMissingPo}
                 className="text-amber-800 hover:text-amber-950 font-bold underline underline-offset-2"
               >
-                {currentMetrics.missingPoItemCount} hạng mục thiếu PO
+                {currentMetrics.missingPoItemCount} {t.kpi.missingPoSuffix}
               </button>
             ) : currentMetrics.itemCount > 0 ? (
               <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                Đủ PO 100%
+                {lang === 'th' ? 'มี PO ครบ 100%' : 'Đủ PO 100%'}
               </span>
             ) : (
-              <span className="text-slate-500">Chưa có hạng mục</span>
+              <span className="text-slate-500">
+                {lang === 'th' ? 'ยังไม่มีรายการย่อย' : 'Chưa có hạng mục'}
+              </span>
             )}
           </div>
         </div>
@@ -340,7 +359,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
                   : 'text-slate-700'
               }`}
             >
-              Đăng kiểm &amp; Cảnh báo
+              {t.kpi.regStatusLabel}
             </div>
             <div
               className={`text-[11px] font-medium truncate mt-0.5 ${
@@ -351,7 +370,7 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
                   : 'text-slate-500'
               }`}
             >
-              Kiểm tra hạn ≤ 30 ngày
+              {lang === 'th' ? 'ตรวจสอบวันหมดอายุ ≤ 30 วัน' : 'Kiểm tra hạn ≤ 30 ngày'}
             </div>
           </div>
           <div
@@ -384,24 +403,33 @@ export const KpiSummaryRow: React.FC<KpiSummaryRowProps> = ({
             >
               {regSafeCount}/{totalVehicles}
             </span>
-            <span className="text-xs font-semibold text-slate-600">xe an toàn</span>
+            <span className="text-xs font-semibold text-slate-600">
+              {lang === 'th' ? 'คันปลอดภัย' : 'xe an toàn'}
+            </span>
           </div>
 
           <div className="text-[11px] font-semibold">
             {hasExpired ? (
               <span className="text-red-700">
-                {regExpiredCount} quá hạn · {regUpcomingCount} sắp hết hạn
+                {regExpiredCount} {t.kpi.expiredShort} · {regUpcomingCount}{' '}
+                {t.kpi.expiringSoonShort}
               </span>
             ) : hasWarning ? (
               <span className="text-amber-800">
-                {regUpcomingCount} xe sắp đến hạn đăng kiểm (≤ 30 ngày)
+                {lang === 'th'
+                  ? `${regUpcomingCount} คันใกล้ครบกำหนดตรวจสภาพ (≤ 30 วัน)`
+                  : `${regUpcomingCount} xe sắp đến hạn đăng kiểm (≤ 30 ngày)`}
               </span>
             ) : totalVehicles > 0 ? (
               <span className="text-emerald-700">
-                Tất cả phương tiện còn hạn đăng kiểm an toàn
+                {lang === 'th'
+                  ? 'รถทุกคันยังมีอายุตรวจสภาพอยู่ในเกณฑ์ปลอดภัย'
+                  : 'Tất cả phương tiện còn hạn đăng kiểm an toàn'}
               </span>
             ) : (
-              <span className="text-slate-500">Chưa có phương tiện</span>
+              <span className="text-slate-500">
+                {lang === 'th' ? 'ยังไม่มียานพาหนะ' : 'Chưa có phương tiện'}
+              </span>
             )}
           </div>
         </div>

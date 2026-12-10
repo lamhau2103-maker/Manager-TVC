@@ -1,44 +1,58 @@
+import type { AppLang } from '../i18n/translations';
+
 /**
- * Vietnamese locale formatting for currency (VNĐ), compact amounts, dates, and km.
+ * Bilingual locale formatting (Vietnamese / Thai) for currency (VNĐ), compact amounts, dates, and km.
  */
 
-export function formatVND(amount: number): string {
-  const rounded = Math.round(amount || 0);
-  return `${rounded.toLocaleString('vi-VN')} đ`;
+function getNumberLocale(lang: AppLang = 'vi'): string {
+  return lang === 'th' ? 'en-US' : 'vi-VN';
 }
 
-export function formatCompactVND(amount: number): string {
+export function formatVND(amount: number, lang: AppLang = 'vi'): string {
+  const rounded = Math.round(amount || 0);
+  const unit = lang === 'th' ? 'ดอง' : 'đ';
+  return `${rounded.toLocaleString(getNumberLocale(lang))} ${unit}`;
+}
+
+export function formatCompactVND(amount: number, lang: AppLang = 'vi'): string {
   const val = Math.round(amount || 0);
   const abs = Math.abs(val);
   const sign = val < 0 ? '-' : '';
+  const locale = getNumberLocale(lang);
+
   if (abs >= 1_000_000_000) {
     const billions = abs / 1_000_000_000;
-    return `${sign}${billions.toLocaleString('vi-VN', {
+    const unit = lang === 'th' ? 'พันล้าน' : 'tỷ';
+    return `${sign}${billions.toLocaleString(locale, {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
-    })} tỷ`;
+    })} ${unit}`;
   }
   if (abs >= 1_000_000) {
     const millions = abs / 1_000_000;
-    return `${sign}${millions.toLocaleString('vi-VN', {
+    const unit = lang === 'th' ? 'ล้าน' : 'tr';
+    return `${sign}${millions.toLocaleString(locale, {
       minimumFractionDigits: millions >= 100 ? 0 : 1,
       maximumFractionDigits: 1,
-    })} tr`;
+    })} ${unit}`;
   }
   if (abs >= 1_000) {
-    return `${sign}${Math.round(abs / 1_000).toLocaleString('vi-VN')} nghìn`;
+    const unit = lang === 'th' ? 'พัน' : 'nghìn';
+    return `${sign}${Math.round(abs / 1_000).toLocaleString(locale)} ${unit}`;
   }
-  return `${sign}${abs.toLocaleString('vi-VN')} đ`;
+  const smallUnit = lang === 'th' ? 'ดอง' : 'đ';
+  return `${sign}${abs.toLocaleString(locale)} ${smallUnit}`;
 }
 
-export function formatKm(km: number): string {
-  if (!Number.isFinite(km)) return '0 km';
-  return `${Math.round(km).toLocaleString('vi-VN')} km`;
+export function formatKm(km: number, lang: AppLang = 'vi'): string {
+  const unit = lang === 'th' ? 'กม.' : 'km';
+  if (!Number.isFinite(km)) return `0 ${unit}`;
+  return `${Math.round(km).toLocaleString(getNumberLocale(lang))} ${unit}`;
 }
 
-export function formatNumber(n: number, decimals = 0): string {
+export function formatNumber(n: number, decimals = 0, lang: AppLang = 'vi'): string {
   if (!Number.isFinite(n)) return '0';
-  return n.toLocaleString('vi-VN', {
+  return n.toLocaleString(getNumberLocale(lang), {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   });
@@ -68,16 +82,16 @@ export function formatDateTimeVN(isoDateTime: string | Date): string {
   return `${hh}:${mm} ${dd}/${mo}/${yyyy}`;
 }
 
-export function formatMonthLabel(yearMonth: string): string {
+export function formatMonthLabel(yearMonth: string, lang: AppLang = 'vi'): string {
   const [y, m] = yearMonth.split('-');
   if (!y || !m) return yearMonth;
-  return `Tháng ${Number(m)}/${y}`;
+  return lang === 'th' ? `เดือน ${Number(m)}/${y}` : `Tháng ${Number(m)}/${y}`;
 }
 
-export function formatShortMonth(yearMonth: string): string {
+export function formatShortMonth(yearMonth: string, lang: AppLang = 'vi'): string {
   const [y, m] = yearMonth.split('-');
   if (!y || !m) return yearMonth;
-  return `T${Number(m)}/${y.slice(2)}`;
+  return lang === 'th' ? `ด.${Number(m)}/${y.slice(2)}` : `T${Number(m)}/${y.slice(2)}`;
 }
 
 export function getMonthDateRange(yearMonth: string): { start: string; end: string } {
@@ -144,10 +158,16 @@ export function getDaysRemainingInCurrentMonth(d: Date = new Date()): number {
   return Math.max(0, lastDayOfMonth - d.getDate());
 }
 
-export function getCurrentMonthStatusTitle(d: Date = new Date()): string {
+export function getCurrentMonthStatusTitle(
+  d: Date = new Date(),
+  lang: AppLang = 'vi'
+): string {
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
   const daysLeft = getDaysRemainingInCurrentMonth(d);
+  if (lang === 'th') {
+    return `ข้อมูลสถานะประจำเดือน ${month}/${year} ( เหลืออีก ${daysLeft} วัน )`;
+  }
   return `THÔNG TIN DỮ LIỆU TRONG THÁNG ${month}/${year} ( còn ${daysLeft} ngày )`;
 }
 

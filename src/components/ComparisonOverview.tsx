@@ -19,6 +19,12 @@ import {
   getLocalISODate,
 } from '../utils/format';
 import { normalizePlateKey } from '../utils/plate';
+import { useLanguage } from '../contexts/LanguageContext';
+import {
+  translateDepartment,
+  translateServiceType,
+  translateVehicleType,
+} from '../i18n/translations';
 
 interface ComparisonOverviewProps {
   title?: string;
@@ -47,7 +53,8 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
   onOpenNewOrderForVehicle,
   canCreateOrder = false,
 }) => {
-  const sectionTitle = title || getCurrentMonthStatusTitle();
+  const { lang, t } = useLanguage();
+  const sectionTitle = title || getCurrentMonthStatusTitle(new Date(), lang);
   const [statusFilter, setStatusFilter] = useState<'all' | 'serviced' | 'unserviced' | 'due'>('all');
 
   const servicedCount = useMemo(
@@ -84,15 +91,18 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
             </h2>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/12 border border-emerald-500/25 text-xs sm:text-[11px] font-bold text-emerald-900 font-mono tabular-nums whitespace-nowrap">
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              Đã làm: {servicedCount}/{vehicleStatuses.length} xe ({servicedPct}%)
+              {lang === 'th' ? 'ทำแล้ว:' : 'Đã làm:'} {servicedCount}/{vehicleStatuses.length}{' '}
+              {t.comparison.vehiclesUnit} ({servicedPct}%)
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-amber-500/12 border border-amber-500/25 text-xs sm:text-[11px] font-bold text-amber-900 font-mono tabular-nums whitespace-nowrap">
               <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-              Chưa làm: {unservicedCount} xe
+              {lang === 'th' ? 'ยังไม่ทำ:' : 'Chưa làm:'} {unservicedCount} {t.comparison.vehiclesUnit}
             </span>
           </div>
           <p className="text-sm md:text-xs text-slate-600 leading-relaxed break-words">
-            Hiển thị trực quan toàn bộ phương tiện đã phát sinh bảo dưỡng, xe chưa vào xưởng, hạn đăng kiểm và chu kỳ km · Bấm vào thẻ xe để xem nhanh lịch sử
+            {lang === 'th'
+              ? 'แสดงภาพรวมรถทุกคันที่มีรายการบำรุงรักษา รถที่ยังไม่เข้าอู่ วันครบกำหนดตรวจสภาพ และรอบ กม. · คลิกการ์ดรถเพื่อดูประวัติอย่างรวดเร็ว'
+              : 'Hiển thị trực quan toàn bộ phương tiện đã phát sinh bảo dưỡng, xe chưa vào xưởng, hạn đăng kiểm và chu kỳ km · Bấm vào thẻ xe để xem nhanh lịch sử'}
           </p>
         </div>
 
@@ -102,10 +112,22 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
             <div className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl glass-segment min-w-max">
               {(
                 [
-                  { id: 'all', label: `Tất cả (${vehicleStatuses.length})` },
-                  { id: 'serviced', label: `Đã bảo dưỡng (${servicedCount})` },
-                  { id: 'unserviced', label: `Chưa bảo dưỡng (${unservicedCount})` },
-                  { id: 'due', label: `Cần chú ý (${dueAttentionCount})` },
+                  { id: 'all', label: `${t.comparison.all} (${vehicleStatuses.length})` },
+                  { id: 'serviced', label: `${t.comparison.serviced} (${servicedCount})` },
+                  {
+                    id: 'unserviced',
+                    label:
+                      lang === 'th'
+                        ? `ยังไม่ซ่อมบำรุง (${unservicedCount})`
+                        : `Chưa bảo dưỡng (${unservicedCount})`,
+                  },
+                  {
+                    id: 'due',
+                    label:
+                      lang === 'th'
+                        ? `ต้องตรวจสอบ (${dueAttentionCount})`
+                        : `Cần chú ý (${dueAttentionCount})`,
+                  },
                 ] as const
               ).map((tab) => (
                 <button
@@ -137,7 +159,9 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
       {/* Vehicle Cards Grid */}
       {filteredVehicleStatuses.length === 0 ? (
         <div className="py-8 text-center text-sm md:text-xs text-slate-600 font-medium">
-          Không có xe nào thuộc nhóm lọc này trong {periodLabel.toLowerCase()}.
+          {lang === 'th'
+            ? `ไม่พบรถในกลุ่มที่กรองในช่วง ${periodLabel}`
+            : `Không có xe nào thuộc nhóm lọc này trong ${periodLabel.toLowerCase()}.`}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
@@ -194,18 +218,18 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                     {row.servicedInPeriod ? (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-500/12 border border-emerald-500/25 text-emerald-900 text-[11px] sm:text-[10px] font-bold whitespace-nowrap shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.85)]" />
-                        Đã bảo dưỡng
+                        {t.comparison.serviced}
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-500/12 border border-amber-500/25 text-amber-900 text-[11px] sm:text-[10px] font-bold whitespace-nowrap shrink-0">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.85)]" />
-                        Chưa làm
+                        {t.comparison.unserviced}
                       </span>
                     )}
                   </div>
 
                   <div className="text-xs sm:text-[11px] text-slate-600 font-medium break-words leading-snug">
-                    {v.type} · {v.department}
+                    {translateVehicleType(v.type, lang)} · {translateDepartment(v.department, lang)}
                   </div>
                 </div>
 
@@ -217,13 +241,17 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                         {row.latestServiceDate ? formatDateVN(row.latestServiceDate) : '—'}
                       </span>
                       <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-600/10 text-blue-800 break-words">
-                        {row.latestServiceType || 'Bảo dưỡng'}
+                        {row.latestServiceType
+                          ? translateServiceType(row.latestServiceType, lang)
+                          : lang === 'th'
+                          ? 'บำรุงรักษา'
+                          : 'Bảo dưỡng'}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-baseline justify-between gap-1 font-mono tabular-nums">
                       <span className="text-xs font-extrabold text-slate-950">
-                        {formatCompactVND(row.currentCost)}
+                        {formatCompactVND(row.currentCost, lang)}
                       </span>
                       <span
                         className={`text-[10px] font-bold ${
@@ -233,10 +261,10 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                             ? 'text-emerald-700'
                             : 'text-slate-500'
                         }`}
-                        title={`Chênh lệch so với ${prevLabel}: ${formatVND(row.variance)}`}
+                        title={`${lang === 'th' ? 'ส่วนต่างเทียบกับ' : 'Chênh lệch so với'} ${prevLabel}: ${formatVND(row.variance, lang)}`}
                       >
                         {row.variance > 0 ? '+' : ''}
-                        {formatCompactVND(row.variance)}
+                        {formatCompactVND(row.variance, lang)}
                       </span>
                     </div>
                   </div>
@@ -257,7 +285,7 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                           {v.registration_due_date ? (
                             <>
                               <div className="font-mono font-semibold text-slate-800">
-                                ĐK: {formatDateVN(v.registration_due_date)}
+                                {t.comparison.regPrefix} {formatDateVN(v.registration_due_date)}
                               </div>
                               <div
                                 className={`text-[10.5px] font-bold tabular-nums mt-0.5 ${
@@ -269,18 +297,24 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                                 }`}
                               >
                                 {isRegExpired
-                                  ? `Quá hạn ${Math.abs(regDaysLeft ?? 0)} ngày`
+                                  ? `${t.comparison.regExpiredPrefix} ${Math.abs(regDaysLeft ?? 0)} ${t.comparison.regExpiredSuffix}`
                                   : isRegUrgent
-                                  ? `Còn ${regDaysLeft} ngày (Khẩn)`
-                                  : `Còn ${regDaysLeft} ngày`}
+                                  ? lang === 'th'
+                                    ? `เหลือ ${regDaysLeft} วัน (เร่งด่วน)`
+                                    : `Còn ${regDaysLeft} ngày (Khẩn)`
+                                  : `${t.comparison.regDaysLeftPrefix} ${regDaysLeft} ${t.comparison.regDaysLeftSuffix}`}
                               </div>
                             </>
                           ) : row.kmLeft < 0 ? (
                             <span className="font-semibold text-red-700">
-                              Quá {formatNumber(Math.abs(row.kmLeft))} km
+                              {lang === 'th'
+                                ? `เกิน ${formatNumber(Math.abs(row.kmLeft), 0, lang)} กม.`
+                                : `Quá ${formatNumber(Math.abs(row.kmLeft), 0, lang)} km`}
                             </span>
                           ) : (
-                            <span className="text-slate-600">Chưa có lịch ĐK</span>
+                            <span className="text-slate-600">
+                              {lang === 'th' ? 'ยังไม่มีกำหนดตรวจสภาพ' : 'Chưa có lịch ĐK'}
+                            </span>
                           )}
                         </div>
                       </div>
@@ -300,12 +334,20 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                     <ShieldAlert className="w-3 h-3 shrink-0 mt-0.5" />
                     <span>
                       {isRegExpired
-                        ? `Quá hạn ĐK ${Math.abs(regDaysLeft ?? 0)} ngày`
+                        ? lang === 'th'
+                          ? `เกินกำหนดตรวจสภาพ ${Math.abs(regDaysLeft ?? 0)} วัน`
+                          : `Quá hạn ĐK ${Math.abs(regDaysLeft ?? 0)} ngày`
                         : isRegUrgent
-                        ? `ĐK còn ${regDaysLeft} ngày`
+                        ? lang === 'th'
+                          ? `ตรวจสภาพเหลือ ${regDaysLeft} วัน`
+                          : `ĐK còn ${regDaysLeft} ngày`
                         : row.kmLeft < 0
-                        ? `Quá chu kỳ ${formatNumber(Math.abs(row.kmLeft))} km`
-                        : `Sắp tới mốc km (còn ${formatNumber(row.kmLeft)} km)`}
+                        ? lang === 'th'
+                          ? `เกินรอบบำรุงรักษา ${formatNumber(Math.abs(row.kmLeft), 0, lang)} กม.`
+                          : `Quá chu kỳ ${formatNumber(Math.abs(row.kmLeft), 0, lang)} km`
+                        : lang === 'th'
+                        ? `ใกล้ครบระยะ กม. (เหลือ ${formatNumber(row.kmLeft, 0, lang)} กม.)`
+                        : `Sắp tới mốc km (còn ${formatNumber(row.kmLeft, 0, lang)} km)`}
                     </span>
                   </div>
                 )}
@@ -326,7 +368,15 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                       }`}
                     >
                       <Filter className="w-3 h-3 shrink-0" />
-                      <span>{isCrossFiltered ? 'Đang lọc' : 'Lọc phiếu'}</span>
+                      <span>
+                        {isCrossFiltered
+                          ? lang === 'th'
+                            ? 'กำลังกรอง'
+                            : 'Đang lọc'
+                          : lang === 'th'
+                          ? 'กรองใบซ่อม'
+                          : 'Lọc phiếu'}
+                      </span>
                     </button>
                   )}
 
@@ -340,12 +390,12 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                       className="flex-1 min-h-[32px] inline-flex items-center justify-center gap-1 py-1 px-2 rounded-lg glass-button-primary text-white text-[11px] font-semibold touch-press"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      Lập phiếu
+                      {lang === 'th' ? 'ออกใบซ่อม' : 'Lập phiếu'}
                     </button>
                   )}
 
                   <span className="ml-auto text-[10.5px] font-bold text-slate-500 group-hover:text-blue-700 transition-colors whitespace-nowrap">
-                    Chi tiết →
+                    {lang === 'th' ? 'รายละเอียด →' : 'Chi tiết →'}
                   </span>
                 </div>
               </div>

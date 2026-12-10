@@ -6,6 +6,12 @@ import {
   MaintenanceOrder,
   Vehicle,
 } from '../types';
+import type { AppLang } from '../i18n/translations';
+import {
+  translateDepartment,
+  translateDriverLabel,
+  translateVehicleType,
+} from '../i18n/translations';
 import {
   calcPctChange,
   daysBetween,
@@ -28,7 +34,7 @@ export interface DateRange {
   label: string;
 }
 
-export function resolveDateRange(filters: GlobalFilters): DateRange {
+export function resolveDateRange(filters: GlobalFilters, lang: AppLang = 'vi'): DateRange {
   const { periodPreset, selectedMonth, customStartDate, customEndDate } = filters;
   const fallbackYM = getCurrentYearMonth();
   const activeYM = selectedMonth || fallbackYM;
@@ -39,7 +45,7 @@ export function resolveDateRange(filters: GlobalFilters): DateRange {
 
   if (periodPreset === 'month') {
     const r = getMonthDateRange(activeYM);
-    return { ...r, label: formatMonthLabel(activeYM) };
+    return { ...r, label: formatMonthLabel(activeYM, lang) };
   }
   if (periodPreset === 'quarter') {
     const q = Math.floor((month - 1) / 3);
@@ -49,14 +55,14 @@ export function resolveDateRange(filters: GlobalFilters): DateRange {
     return {
       start: `${year}-${String(startM).padStart(2, '0')}-01`,
       end: `${year}-${String(endM).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`,
-      label: `Quý ${q + 1}/${year}`,
+      label: lang === 'th' ? `ไตรมาส ${q + 1}/${year}` : `Quý ${q + 1}/${year}`,
     };
   }
   if (periodPreset === 'year') {
     return {
       start: `${year}-01-01`,
       end: `${year}-12-31`,
-      label: `Năm ${year}`,
+      label: lang === 'th' ? `ปี ${year}` : `Năm ${year}`,
     };
   }
   const activeRange = getMonthDateRange(activeYM);
@@ -67,7 +73,7 @@ export function resolveDateRange(filters: GlobalFilters): DateRange {
   };
 }
 
-export function resolvePreviousRange(filters: GlobalFilters): DateRange {
+export function resolvePreviousRange(filters: GlobalFilters, lang: AppLang = 'vi'): DateRange {
   const { periodPreset, selectedMonth, customStartDate, customEndDate } = filters;
   const activeYM = selectedMonth || getCurrentYearMonth();
   const [yStr, mStr] = activeYM.split('-');
@@ -78,7 +84,7 @@ export function resolvePreviousRange(filters: GlobalFilters): DateRange {
   if (periodPreset === 'month') {
     const prevM = getPreviousMonth(activeYM, 1);
     const r = getMonthDateRange(prevM);
-    return { ...r, label: formatMonthLabel(prevM) };
+    return { ...r, label: formatMonthLabel(prevM, lang) };
   }
   if (periodPreset === 'quarter') {
     const q = Math.floor((month - 1) / 3);
@@ -90,14 +96,14 @@ export function resolvePreviousRange(filters: GlobalFilters): DateRange {
     return {
       start: `${py}-${String(pmStart).padStart(2, '0')}-01`,
       end: `${py}-${String(pmEnd).padStart(2, '0')}-${String(endDay).padStart(2, '0')}`,
-      label: `Quý trước`,
+      label: lang === 'th' ? 'ไตรมาสก่อนหน้า' : 'Quý trước',
     };
   }
   if (periodPreset === 'year') {
     return {
       start: `${year - 1}-01-01`,
       end: `${year - 1}-12-31`,
-      label: `Năm ${year - 1}`,
+      label: lang === 'th' ? `ปี ${year - 1}` : `Năm ${year - 1}`,
     };
   }
   const span = Math.max(1, daysBetween(customStartDate, customEndDate) + 1);
@@ -110,7 +116,7 @@ export function resolvePreviousRange(filters: GlobalFilters): DateRange {
   return {
     start: toISO(startD),
     end: toISO(endD),
-    label: 'Kỳ trước',
+    label: lang === 'th' ? 'ช่วงก่อนหน้า' : 'Kỳ trước',
   };
 }
 
@@ -338,6 +344,7 @@ export interface AlertItem {
   category: 'registration' | 'overdue_km' | 'unserviced_month' | 'anomaly' | 'data_quality';
   title: string;
   detail: string;
+  isExpired?: boolean;
   vehicleId?: string;
   plate?: string;
   orderId?: string;
@@ -349,23 +356,36 @@ export function computePriorityAlerts(
   allOrders: MaintenanceOrder[],
   allItems: MaintenanceItem[],
   periodOrders: EnrichedOrder[],
-  periodLabel = 'tháng này'
+  periodLabel = 'tháng này',
+  lang: AppLang = 'vi'
 ): AlertItem[] {
   const alerts: AlertItem[] = [];
   const vehicleMap = new Map(vehicles.map((v) => [v.id, v]));
   const servicedVehIdsInPeriod = new Set(periodOrders.map((o) => o.vehicle_id));
+  const numLocale = lang === 'th' ? 'en-US' : 'vi-VN';
 
   // 1. KHẨN CẤP: Xe quá hạn / sắp đến hạn đăng kiểm (trong vòng 30 ngày)
   for (const v of vehicles) {
     if (!v.registration_due_date) continue;
     const regDaysLeft = daysBetween(REFERENCE_TODAY, v.registration_due_date);
+    const vType = translateVehicleType(v.type, lang);
+    const vDriver = translateDriverLabel(v.driver_name, lang);
+    const vDept = translateDepartment(v.department, lang);
+
     if (regDaysLeft < 0) {
       alerts.push({
         id: `reg_expired_${v.id}`,
         severity: 'critical',
         category: 'registration',
-        title: `KHẨN CẤP: Xe ${v.plate} ĐÃ QUÁ HẠN ĐĂNG KIỂM (${Math.abs(regDaysLeft)} ngày)`,
-        detail: `Hạn cuối đăng kiểm: ${formatDateVN(v.registration_due_date)} · ${v.type} · Tài xế: ${v.driver_name} (${v.department})`,
+        isExpired: true,
+        title:
+          lang === 'th'
+            ? `เร่งด่วน: รถ ${v.plate} เกินกำหนดตรวจสภาพรถแล้ว (${Math.abs(regDaysLeft)} วัน)`
+            : `KHẨN CẤP: Xe ${v.plate} ĐÃ QUÁ HẠN ĐĂNG KIỂM (${Math.abs(regDaysLeft)} ngày)`,
+        detail:
+          lang === 'th'
+            ? `วันครบกำหนดตรวจสภาพ: ${formatDateVN(v.registration_due_date)} · ${vType} · คนขับ: ${vDriver} (${vDept})`
+            : `Hạn cuối đăng kiểm: ${formatDateVN(v.registration_due_date)} · ${v.type} · Tài xế: ${v.driver_name} (${v.department})`,
         vehicleId: v.id,
         plate: v.plate,
       });
@@ -374,8 +394,15 @@ export function computePriorityAlerts(
         id: `reg_urgent_${v.id}`,
         severity: 'critical',
         category: 'registration',
-        title: `KHẨN CẤP: Xe ${v.plate} sắp đến hạn đăng kiểm (còn ${regDaysLeft} ngày)`,
-        detail: `Hạn cuối đăng kiểm: ${formatDateVN(v.registration_due_date)} · ${v.type} · Tài xế: ${v.driver_name} (${v.department})`,
+        isExpired: false,
+        title:
+          lang === 'th'
+            ? `เร่งด่วน: รถ ${v.plate} ใกล้ครบกำหนดตรวจสภาพ (เหลือ ${regDaysLeft} วัน)`
+            : `KHẨN CẤP: Xe ${v.plate} sắp đến hạn đăng kiểm (còn ${regDaysLeft} ngày)`,
+        detail:
+          lang === 'th'
+            ? `วันครบกำหนดตรวจสภาพ: ${formatDateVN(v.registration_due_date)} · ${vType} · คนขับ: ${vDriver} (${vDept})`
+            : `Hạn cuối đăng kiểm: ${formatDateVN(v.registration_due_date)} · ${v.type} · Tài xế: ${v.driver_name} (${v.department})`,
         vehicleId: v.id,
         plate: v.plate,
       });
@@ -386,15 +413,25 @@ export function computePriorityAlerts(
   for (const v of vehicles) {
     if (v.next_service_km <= 0 || v.current_km <= 0) continue;
     const kmLeft = v.next_service_km - v.current_km;
-    const cycleLabel = `${v.service_interval_km.toLocaleString('vi-VN')} km/lần`;
+    const cycleLabel =
+      lang === 'th'
+        ? `${v.service_interval_km.toLocaleString(numLocale)} กม./ครั้ง`
+        : `${v.service_interval_km.toLocaleString('vi-VN')} km/lần`;
+    const vDriver = translateDriverLabel(v.driver_name, lang);
 
     if (kmLeft < 0) {
       alerts.push({
         id: `overdue_km_${v.id}`,
         severity: 'critical',
         category: 'overdue_km',
-        title: `Xe ${v.plate} QUÁ KM chu kỳ bảo dưỡng (+${Math.abs(kmLeft).toLocaleString('vi-VN')} km)`,
-        detail: `Hiện tại ${formatKm(v.current_km)} / Mốc hạn ${formatKm(v.next_service_km)} · Chu kỳ ${cycleLabel} · Tài xế: ${v.driver_name}${v.status === 'Ngưng' ? ' (Đang ngưng)' : ''}`,
+        title:
+          lang === 'th'
+            ? `รถ ${v.plate} เกินรอบระยะทางบำรุงรักษา (+${Math.abs(kmLeft).toLocaleString(numLocale)} กม.)`
+            : `Xe ${v.plate} QUÁ KM chu kỳ bảo dưỡng (+${Math.abs(kmLeft).toLocaleString('vi-VN')} km)`,
+        detail:
+          lang === 'th'
+            ? `ปัจจุบัน ${formatKm(v.current_km, lang)} / ครบกำหนด ${formatKm(v.next_service_km, lang)} · รอบ ${cycleLabel} · คนขับ: ${vDriver}${v.status === 'Ngưng' ? ' (หยุดใช้งาน)' : ''}`
+            : `Hiện tại ${formatKm(v.current_km)} / Mốc hạn ${formatKm(v.next_service_km)} · Chu kỳ ${cycleLabel} · Tài xế: ${v.driver_name}${v.status === 'Ngưng' ? ' (Đang ngưng)' : ''}`,
         vehicleId: v.id,
         plate: v.plate,
       });
@@ -403,8 +440,14 @@ export function computePriorityAlerts(
         id: `upcoming_km_${v.id}`,
         severity: 'warning',
         category: 'overdue_km',
-        title: `Xe ${v.plate} sắp chạm mốc chu kỳ km (còn ${kmLeft.toLocaleString('vi-VN')} km)`,
-        detail: `Hiện tại ${formatKm(v.current_km)} / Mốc hạn ${formatKm(v.next_service_km)} · Chu kỳ ${cycleLabel} · Tài xế: ${v.driver_name}`,
+        title:
+          lang === 'th'
+            ? `รถ ${v.plate} ใกล้ถึงรอบระยะทางบำรุงรักษา (เหลือ ${kmLeft.toLocaleString(numLocale)} กม.)`
+            : `Xe ${v.plate} sắp chạm mốc chu kỳ km (còn ${kmLeft.toLocaleString('vi-VN')} km)`,
+        detail:
+          lang === 'th'
+            ? `ปัจจุบัน ${formatKm(v.current_km, lang)} / ครบกำหนด ${formatKm(v.next_service_km, lang)} · รอบ ${cycleLabel} · คนขับ: ${vDriver}`
+            : `Hiện tại ${formatKm(v.current_km)} / Mốc hạn ${formatKm(v.next_service_km)} · Chu kỳ ${cycleLabel} · Tài xế: ${v.driver_name}`,
         vehicleId: v.id,
         plate: v.plate,
       });
@@ -416,15 +459,23 @@ export function computePriorityAlerts(
     if (v.status === 'Ngưng') continue;
     if (!servicedVehIdsInPeriod.has(v.id)) {
       const regText = v.registration_due_date
-        ? ` · Hạn ĐK: ${formatDateVN(v.registration_due_date)}`
+        ? lang === 'th'
+          ? ` · วันตรวจสภาพ: ${formatDateVN(v.registration_due_date)}`
+          : ` · Hạn ĐK: ${formatDateVN(v.registration_due_date)}`
         : '';
-      const kmText = v.current_km > 0 ? ` · Km: ${formatKm(v.current_km)}` : '';
+      const kmText = v.current_km > 0 ? ` · Km: ${formatKm(v.current_km, lang)}` : '';
       alerts.push({
         id: `unserviced_${v.id}`,
         severity: 'warning',
         category: 'unserviced_month',
-        title: `Xe ${v.plate} chưa bảo dưỡng trong ${periodLabel.toLowerCase()}`,
-        detail: `${v.type} · ${v.department} · Tài xế: ${v.driver_name}${kmText}${regText}`,
+        title:
+          lang === 'th'
+            ? `รถ ${v.plate} ยังไม่เข้าซ่อมบำรุงในช่วง ${periodLabel}`
+            : `Xe ${v.plate} chưa bảo dưỡng trong ${periodLabel.toLowerCase()}`,
+        detail:
+          lang === 'th'
+            ? `${translateVehicleType(v.type, lang)} · ${translateDepartment(v.department, lang)} · คนขับ: ${translateDriverLabel(v.driver_name, lang)}${kmText}${regText}`
+            : `${v.type} · ${v.department} · Tài xế: ${v.driver_name}${kmText}${regText}`,
         vehicleId: v.id,
         plate: v.plate,
       });
@@ -450,8 +501,14 @@ export function computePriorityAlerts(
             id: `cost_spike_${vid}`,
             severity: 'warning',
             category: 'anomaly',
-            title: `Xe ${v.plate} chi phí bất thường (${formatCompactVND(cost)})`,
-            detail: `Cao gấp ${ratio} lần mức mặt bằng đội xe trong ${periodLabel.toLowerCase()}`,
+            title:
+              lang === 'th'
+                ? `รถ ${v.plate} มีค่าใช้จ่ายสูงผิดปกติ (${formatCompactVND(cost, lang)})`
+                : `Xe ${v.plate} chi phí bất thường (${formatCompactVND(cost)})`,
+            detail:
+              lang === 'th'
+                ? `สูงกว่าค่าเฉลี่ยกองรถ ${ratio} เท่าในช่วง ${periodLabel}`
+                : `Cao gấp ${ratio} lần mức mặt bằng đội xe trong ${periodLabel.toLowerCase()}`,
             vehicleId: vid,
             plate: v.plate,
           });
@@ -488,8 +545,14 @@ export function computePriorityAlerts(
             id: `repeat_${vid}_${i}_${origItem.id}`,
             severity: 'warning',
             category: 'anomaly',
-            title: `Xe ${v.plate} thay lặp lại "${origItem.item_name}"`,
-            detail: `Thay 2 lần chỉ cách nhau ${gap} ngày (${list[i - 1].date.slice(5)} và ${list[i].date.slice(5)}) — cần kiểm tra chất lượng phụ tùng/xưởng`,
+            title:
+              lang === 'th'
+                ? `รถ ${v.plate} เปลี่ยนอะไหล่ซ้ำ "${origItem.item_name}"`
+                : `Xe ${v.plate} thay lặp lại "${origItem.item_name}"`,
+            detail:
+              lang === 'th'
+                ? `เปลี่ยนซ้ำ 2 ครั้งห่างกันเพียง ${gap} วัน (${list[i - 1].date.slice(5)} และ ${list[i].date.slice(5)}) — ควรตรวจสอบคุณภาพอะไหล่/อู่ซ่อม`
+                : `Thay 2 lần chỉ cách nhau ${gap} ngày (${list[i - 1].date.slice(5)} và ${list[i].date.slice(5)}) — cần kiểm tra chất lượng phụ tùng/xưởng`,
             vehicleId: vid,
             plate: v.plate,
           });
@@ -507,8 +570,14 @@ export function computePriorityAlerts(
       id: 'dq_missing_po',
       severity: 'info',
       category: 'data_quality',
-      title: `${missingPoItems.length} hạng mục chưa có số PO (${formatCompactVND(missingTotal)})`,
-      detail: 'Bấm để lọc các phiếu có hạng mục thiếu số PO và bổ sung ngay',
+      title:
+        lang === 'th'
+          ? `${missingPoItems.length} รายการย่อยยังไม่มีเลขที่ PO (${formatCompactVND(missingTotal, lang)})`
+          : `${missingPoItems.length} hạng mục chưa có số PO (${formatCompactVND(missingTotal)})`,
+      detail:
+        lang === 'th'
+          ? 'คลิกเพื่อกรองใบแจ้งซ่อมที่ขาดเลขที่ PO และเพิ่มเติมข้อมูลทันที'
+          : 'Bấm để lọc các phiếu có hạng mục thiếu số PO và bổ sung ngay',
       filterAction: { poNumber: '__MISSING__' },
     });
   }
@@ -519,8 +588,14 @@ export function computePriorityAlerts(
       id: `dq_missing_km_${o.id}`,
       severity: 'info',
       category: 'data_quality',
-      title: `Phiếu xe ${o.vehicle?.plate ?? '—'} ngày ${o.service_date.slice(8)}/${o.service_date.slice(5, 7)} thiếu số km`,
-      detail: 'Cần cập nhật đồng hồ công-tơ-mét để tính chính xác chu kỳ km/lần',
+      title:
+        lang === 'th'
+          ? `ใบซ่อมรถ ${o.vehicle?.plate ?? '—'} วันที่ ${o.service_date.slice(8)}/${o.service_date.slice(5, 7)} ขาดเลขไมล์`
+          : `Phiếu xe ${o.vehicle?.plate ?? '—'} ngày ${o.service_date.slice(8)}/${o.service_date.slice(5, 7)} thiếu số km`,
+      detail:
+        lang === 'th'
+          ? 'ควรระบุเลขไมล์เพื่อคำนวณรอบบำรุงรักษา กม./ครั้ง ได้อย่างแม่นยำ'
+          : 'Cần cập nhật đồng hồ công-tơ-mét để tính chính xác chu kỳ km/lần',
       vehicleId: o.vehicle_id,
       plate: o.vehicle?.plate,
       orderId: o.id,
@@ -544,8 +619,14 @@ export function computePriorityAlerts(
           id: `dq_km_drop_${list[i].id}`,
           severity: 'info',
           category: 'data_quality',
-          title: `Số km giảm bất thường trên xe ${v?.plate ?? vid}`,
-          detail: `Ngày ${list[i].service_date}: ${list[i].odometer_km.toLocaleString('vi-VN')} km < lần trước ${list[i - 1].odometer_km.toLocaleString('vi-VN')} km`,
+          title:
+            lang === 'th'
+              ? `เลขไมล์ลดลงผิดปกติบนรถ ${v?.plate ?? vid}`
+              : `Số km giảm bất thường trên xe ${v?.plate ?? vid}`,
+          detail:
+            lang === 'th'
+              ? `วันที่ ${list[i].service_date}: ${list[i].odometer_km.toLocaleString(numLocale)} กม. < ครั้งก่อน ${list[i - 1].odometer_km.toLocaleString(numLocale)} กม.`
+              : `Ngày ${list[i].service_date}: ${list[i].odometer_km.toLocaleString('vi-VN')} km < lần trước ${list[i - 1].odometer_km.toLocaleString('vi-VN')} km`,
           vehicleId: vid,
           plate: v?.plate,
           orderId: list[i].id,
@@ -646,7 +727,8 @@ export function buildSixMonthSeries(
   vehicles: Vehicle[],
   orders: MaintenanceOrder[],
   items: MaintenanceItem[],
-  filters: GlobalFilters
+  filters: GlobalFilters,
+  lang: AppLang = 'vi'
 ) {
   const anchorMonth = filters.selectedMonth || getCurrentYearMonth();
   const months: string[] = [];
@@ -660,8 +742,8 @@ export function buildSixMonthSeries(
     const metrics = computePeriodMetrics(res.orders, res.items, orders, vehicles.length);
     return {
       monthKey: ym,
-      label: formatShortMonth(ym),
-      fullLabel: formatMonthLabel(ym),
+      label: formatShortMonth(ym, lang),
+      fullLabel: formatMonthLabel(ym, lang),
       cost: metrics.totalCost,
       orders: metrics.orderCount,
       items: metrics.itemCount,
@@ -874,7 +956,8 @@ export function buildPeriodComparisonByDimension(
  * PO breakdown computed strictly from maintenance_items (PO lives at item level!).
  */
 export function buildPoBreakdown(
-  flatItems: Array<MaintenanceItem & { order: MaintenanceOrder; vehicle?: Vehicle }>
+  flatItems: Array<MaintenanceItem & { order: MaintenanceOrder; vehicle?: Vehicle }>,
+  lang: AppLang = 'vi'
 ) {
   const map = new Map<
     string,
@@ -901,7 +984,7 @@ export function buildPoBreakdown(
     } else {
       map.set(key, {
         poNumber: key,
-        displayLabel: raw || 'Chưa có PO',
+        displayLabel: raw || (lang === 'th' ? 'ยังไม่มีเลข PO' : 'Chưa có PO'),
         totalCost: it.amount,
         itemCount: 1,
         orderIds: new Set([it.order_id]),

@@ -1,4 +1,5 @@
 import { Vehicle } from '../types';
+import { AppLang } from '../i18n/translations';
 
 export const FIXED_DEPARTMENTS = [
   'Văn Phòng HCM',
@@ -64,16 +65,26 @@ export function buildDepartmentOptions(
  */
 export function resolveDepartmentInput(
   rawInput: string,
-  existingOptions: string[]
+  existingOptions: string[],
+  lang: AppLang = 'vi'
 ): { ok: true; value: string; matchedExisting: boolean } | { ok: false; error: string } {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { ok: false, error: 'Vui lòng nhập tên bộ phận / khu vực.' };
+    return {
+      ok: false,
+      error:
+        lang === 'th'
+          ? 'กรุณากรอกชื่อแผนก / พื้นที่'
+          : 'Vui lòng nhập tên bộ phận / khu vực.',
+    };
   }
   if (trimmed.length > MAX_DEPARTMENT_LENGTH) {
     return {
       ok: false,
-      error: `Tên bộ phận / khu vực không được vượt quá ${MAX_DEPARTMENT_LENGTH} ký tự.`,
+      error:
+        lang === 'th'
+          ? `ชื่อแผนก / พื้นที่ต้องไม่เกิน ${MAX_DEPARTMENT_LENGTH} ตัวอักษร`
+          : `Tên bộ phận / khu vực không được vượt quá ${MAX_DEPARTMENT_LENGTH} ký tự.`,
     };
   }
 
