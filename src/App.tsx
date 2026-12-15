@@ -196,6 +196,79 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     };
   }, []);
 
+  // Real-time optical pointer-tracking specular sheen across all Glassmorphism surfaces
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const supportsHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!supportsHover) return;
+
+    const GLASS_SELECTOR =
+      '.glass-panel, .glass-panel-strong, .glass-tile, .glass-subtle, .glass-sidebar, .tab-3d, .tab-3d-active, .tab-3d-active-amber, .nav-tab-3d, .nav-tab-3d-active, .glass-button-primary, .glass-input';
+
+    let activeEls = new Set<HTMLElement>();
+    let rafId = 0;
+    let lastClientX = window.innerWidth * 0.5;
+    let lastClientY = window.innerHeight * 0.32;
+    let lastTarget: EventTarget | null = null;
+
+    const clearStale = (nextSet: Set<HTMLElement>) => {
+      for (const el of activeEls) {
+        if (!nextSet.has(el)) {
+          el.style.removeProperty('--mx');
+          el.style.removeProperty('--my');
+        }
+      }
+      activeEls = nextSet;
+    };
+
+    const flushFrame = () => {
+      rafId = 0;
+      const root = document.documentElement;
+      root.style.setProperty('--cursor-x', `${lastClientX}px`);
+      root.style.setProperty('--cursor-y', `${lastClientY}px`);
+
+      const nextSet = new Set<HTMLElement>();
+      let node = lastTarget instanceof HTMLElement ? lastTarget : null;
+      while (node) {
+        if (node.matches(GLASS_SELECTOR)) {
+          const rect = node.getBoundingClientRect();
+          node.style.setProperty('--mx', `${(lastClientX - rect.left).toFixed(1)}px`);
+          node.style.setProperty('--my', `${(lastClientY - rect.top).toFixed(1)}px`);
+          nextSet.add(node);
+        }
+        node = node.parentElement;
+      }
+      clearStale(nextSet);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+      lastClientX = e.clientX;
+      lastClientY = e.clientY;
+      lastTarget = e.target;
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(flushFrame);
+      }
+    };
+
+    const onPointerLeave = () => {
+      if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      clearStale(new Set());
+    };
+
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    document.addEventListener('mouseleave', onPointerLeave);
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('mouseleave', onPointerLeave);
+      clearStale(new Set());
+    };
+  }, []);
+
   const [tabletDrawerOpen, setTabletDrawerOpen] = useState(false);
   const [mobileUserMenuOpen, setMobileUserMenuOpen] = useState(false);
   const [demoMode, setDemoMode] = useState(false);
@@ -726,11 +799,13 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
 
   return (
     <div className="min-h-dvh flex bg-transparent text-slate-900 relative overflow-x-clip w-full">
-      {/* Atmospheric Ambient Refraction Layer */}
+      {/* Atmospheric Optical Refraction Layer + Pointer Light Field */}
       <div className="glass-backdrop no-print" aria-hidden="true">
         <div className="glass-orb glass-orb-sapphire" />
         <div className="glass-orb glass-orb-indigo" />
         <div className="glass-orb glass-orb-teal" />
+        <div className="glass-cursor-halo" />
+        <div className="glass-noise-overlay" />
       </div>
 
       {/* Tablet Collapsed Icon-Only Rail (768px - 1023px) — Fixed Deep Navy Glass */}
