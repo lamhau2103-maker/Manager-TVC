@@ -54,7 +54,7 @@ export const PriorityAlertsPanel: React.FC<PriorityAlertsPanelProps> = ({
       </div>
 
       {registrationAlerts.length === 0 ? (
-        <div className="py-6 px-4 text-center rounded-xl bg-linear-to-br from-emerald-50/70 via-white/55 to-teal-50/60 border border-emerald-300/70 backdrop-blur-md">
+        <div className="py-6 px-4 text-center rounded-xl bg-linear-to-br from-emerald-500/15 via-indigo-950/55 to-teal-500/12 border border-emerald-400/40 backdrop-blur-md">
           <div className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/25 text-emerald-700 mb-2">
             <ShieldCheck className="w-5 h-5" />
           </div>
@@ -82,8 +82,8 @@ export const PriorityAlertsPanel: React.FC<PriorityAlertsPanelProps> = ({
                 }}
                 className={`glass-tile w-full min-h-[52px] text-left p-3.5 rounded-xl flex items-start justify-between gap-2.5 touch-press hover:-translate-y-0.5 ${
                   isExpired
-                    ? 'bg-linear-to-r! from-red-100/80! via-red-50/70! to-white/70! border-red-300/90!'
-                    : 'bg-linear-to-r! from-amber-100/75! via-amber-50/65! to-white/70! border-amber-300/90!'
+                    ? 'bg-linear-to-r! from-rose-500/20! via-indigo-950/65! to-indigo-950/50! border-rose-400/55!'
+                    : 'bg-linear-to-r! from-amber-500/18! via-indigo-950/65! to-indigo-950/50! border-amber-400/55!'
                 }`}
               >
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">

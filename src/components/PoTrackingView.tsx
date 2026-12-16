@@ -1,10 +1,16 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Check, Edit3, Filter } from 'lucide-react';
+import { motion } from 'motion/react';
 import { MaintenanceItem, MaintenanceOrder, Vehicle } from '../types';
 import { buildPoBreakdown } from '../utils/analytics';
 import { formatCompactVND, formatDateVN, formatVND } from '../utils/format';
 import { useLanguage } from '../contexts/LanguageContext';
 import { translateCategory, translateGarageLabel } from '../i18n/translations';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './ReorderableLayout';
 
 interface PoTrackingViewProps {
   filteredItems: Array<MaintenanceItem & { order: MaintenanceOrder; vehicle?: Vehicle }>;
@@ -25,6 +31,23 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
 }) => {
   const { lang } = useLanguage();
   const [draftPos, setDraftPos] = useState<Record<string, string>>({});
+  const { order: blockOrder, moveByDelta, moveToTarget } = usePersistedOrder<
+    'po_summary' | 'po_missing' | 'po_breakdown'
+  >('po_blocks_v1', ['po_summary', 'po_missing', 'po_breakdown']);
+  const blockDnd = useDragDropReorder<'po_summary' | 'po_missing' | 'po_breakdown'>(moveToTarget);
+
+  const {
+    order: summaryCardOrder,
+    moveByDelta: moveSummaryCard,
+    moveToTarget: moveSummaryCardTarget,
+  } = usePersistedOrder<'po_count' | 'po_assigned' | 'po_missing_val'>('po_summary_cards_v1', [
+    'po_count',
+    'po_assigned',
+    'po_missing_val',
+  ]);
+  const summaryDnd = useDragDropReorder<'po_count' | 'po_assigned' | 'po_missing_val'>(
+    moveSummaryCardTarget
+  );
 
   const poBreakdown = buildPoBreakdown(filteredItems, lang);
   const missingItems = filteredItems.filter((it) => !it.po_number.trim());
@@ -34,83 +57,184 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top summary strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">
-            {lang === 'th'
-              ? 'จำนวนเลขที่ PO ที่เกิดขึ้น (ระดับรายการย่อย)'
-              : 'Số PO phát sinh (cấp hạng mục)'}
-          </div>
-          <div className="mt-1 font-mono fluid-kpi-value font-extrabold text-slate-900 tabular-nums">
-            {assignedPos.length} PO
-          </div>
-          <div className="text-[11px] text-slate-500 mt-1">
-            {lang === 'th'
-              ? 'สรุปข้อมูลโดยตรงจากตาราง maintenance_items'
-              : 'Tổng hợp trực tiếp từ bảng maintenance_items'}
-          </div>
-        </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">
-            {lang === 'th' ? 'มูลค่าที่ระบุเลขที่ PO แล้ว' : 'Giá trị đã gắn số PO'}
-          </div>
-          <div className="mt-1 font-mono fluid-kpi-value font-extrabold text-emerald-700 tabular-nums">
-            {formatCompactVND(totalAssignedCost, lang)}
-          </div>
-          <div className="text-[11px] text-slate-500 font-mono mt-1">
-            {formatVND(totalAssignedCost, lang)}
-          </div>
-        </div>
-        <div className="glass-panel rounded-2xl p-4">
-          <div className="text-xs font-semibold text-slate-500">
-            {lang === 'th' ? 'มูลค่าที่ยังไม่มีเลขที่ PO' : 'Giá trị CHƯA có số PO'}
-          </div>
-          <div
-            className={`mt-1 font-mono fluid-kpi-value font-extrabold tabular-nums ${
-              missingItems.length > 0 ? 'text-amber-700' : 'text-emerald-700'
-            }`}
-          >
-            {formatCompactVND(totalMissingCost, lang)}
-          </div>
-          <div className="text-[11px] text-slate-600 mt-1">
-            {missingItems.length > 0
-              ? lang === 'th'
-                ? `${missingItems.length} รายการที่ต้องระบุเลขที่ PO เพิ่มเติม`
-                : `${missingItems.length} hạng mục cần bổ sung số PO`
-              : lang === 'th'
-              ? 'มีเลขที่ PO ครบ 100% ในช่วงเวลาที่กรอง'
-              : 'Đầy đủ 100% số PO trong kỳ lọc'}
-          </div>
-        </div>
-      </div>
+      {blockOrder.map((blockId, blockIdx) => {
+        const blockCorner = (
+          <CornerMoveControls
+            axis="vertical"
+            index={blockIdx}
+            total={blockOrder.length}
+            onMoveDelta={(delta) => moveByDelta(blockId, delta)}
+            {...blockDnd.getDragHandlers(blockId)}
+          />
+        );
+        const isBlockDrop = blockDnd.dragOverId === blockId;
 
-      {/* Missing PO Quick-Fix Panel */}
-      {missingItems.length > 0 && (
-        <div className="glass-panel rounded-2xl overflow-hidden border border-amber-200/90">
-          <div className="px-4 sm:px-5 py-3.5 bg-amber-50/70 border-b border-amber-200/80 flex items-start gap-2.5">
-            <AlertTriangle className="w-4.5 h-4.5 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-bold text-amber-950 leading-snug">
-                {canAssignPo
-                  ? lang === 'th'
-                    ? `รายการที่ยังไม่มีเลขที่ PO (${missingItems.length}) — เพิ่มได้ทันทีตรงนี้`
-                    : `Hạng mục chưa có số PO (${missingItems.length}) — Bổ sung nhanh tại chỗ`
-                  : lang === 'th'
-                  ? `รายการที่ยังไม่มีเลขที่ PO (${missingItems.length})`
-                  : `Hạng mục chưa có số PO (${missingItems.length})`}
-              </h3>
-              <p className="text-[11px] text-amber-800 mt-0.5">
-                {canAssignPo
-                  ? lang === 'th'
-                    ? 'กรอกเลขที่ PO แล้วกดบันทึกเพื่ออัปเดตลงในข้อมูลและรายงานทันที'
-                    : 'Nhập số PO rồi bấm Lưu để cập nhật ngay vào dữ liệu và báo cáo'
-                  : lang === 'th'
-                  ? 'รายการที่รอผู้ดูแลระบบอัปเดตเลขที่ใบสั่งซื้อ (PO)'
-                  : 'Danh sách các hạng mục đang chờ Quản trị viên cập nhật số PO'}
-              </p>
-            </div>
-          </div>
+        if (blockId === 'po_summary') {
+          return (
+            <motion.div
+              key={blockId}
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {...blockDnd.getDropZoneProps(blockId)}
+              className={`space-y-2 rounded-2xl transition-shadow ${
+                isBlockDrop ? 'ring-2 ring-sky-400/75 p-1' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {lang === 'th' ? 'ภาพรวม PO' : 'Tổng hợp chỉ số PO'}
+                </span>
+                {blockCorner}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                {summaryCardOrder.map((cardId, cardIdx) => {
+                  const cardCorner = (
+                    <CornerMoveControls
+                      axis="horizontal"
+                      index={cardIdx}
+                      total={summaryCardOrder.length}
+                      onMoveDelta={(delta) => moveSummaryCard(cardId, delta)}
+                      {...summaryDnd.getDragHandlers(cardId)}
+                    />
+                  );
+                  const isCardDrop = summaryDnd.dragOverId === cardId;
+
+                  if (cardId === 'po_count') {
+                    return (
+                      <motion.div
+                        key={cardId}
+                        layout="position"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        {...summaryDnd.getDropZoneProps(cardId)}
+                        className={`glass-panel rounded-2xl p-4 ${
+                          isCardDrop ? 'ring-2 ring-sky-400/75' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-semibold text-slate-500 pt-0.5">
+                            {lang === 'th'
+                              ? 'จำนวนเลขที่ PO ที่เกิดขึ้น (ระดับรายการย่อย)'
+                              : 'Số PO phát sinh (cấp hạng mục)'}
+                          </div>
+                          {cardCorner}
+                        </div>
+                        <div className="mt-1 font-mono fluid-kpi-value font-extrabold text-slate-900 tabular-nums">
+                          {assignedPos.length} PO
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-1">
+                          {lang === 'th'
+                            ? 'สรุปข้อมูลโดยตรงจากตาราง maintenance_items'
+                            : 'Tổng hợp trực tiếp từ bảng maintenance_items'}
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
+                  if (cardId === 'po_assigned') {
+                    return (
+                      <motion.div
+                        key={cardId}
+                        layout="position"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        {...summaryDnd.getDropZoneProps(cardId)}
+                        className={`glass-panel rounded-2xl p-4 ${
+                          isCardDrop ? 'ring-2 ring-sky-400/75' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="text-xs font-semibold text-slate-500 pt-0.5">
+                            {lang === 'th' ? 'มูลค่าที่ระบุเลขที่ PO แล้ว' : 'Giá trị đã gắn số PO'}
+                          </div>
+                          {cardCorner}
+                        </div>
+                        <div className="mt-1 font-mono fluid-kpi-value font-extrabold text-emerald-700 tabular-nums">
+                          {formatCompactVND(totalAssignedCost, lang)}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono mt-1">
+                          {formatVND(totalAssignedCost, lang)}
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
+                  return (
+                    <motion.div
+                      key={cardId}
+                      layout="position"
+                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                      {...summaryDnd.getDropZoneProps(cardId)}
+                      className={`glass-panel rounded-2xl p-4 ${
+                        isCardDrop ? 'ring-2 ring-sky-400/75' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="text-xs font-semibold text-slate-500 pt-0.5">
+                          {lang === 'th' ? 'มูลค่าที่ยังไม่มีเลขที่ PO' : 'Giá trị CHƯA có số PO'}
+                        </div>
+                        {cardCorner}
+                      </div>
+                      <div
+                        className={`mt-1 font-mono fluid-kpi-value font-extrabold tabular-nums ${
+                          missingItems.length > 0 ? 'text-amber-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {formatCompactVND(totalMissingCost, lang)}
+                      </div>
+                      <div className="text-[11px] text-slate-600 mt-1">
+                        {missingItems.length > 0
+                          ? lang === 'th'
+                            ? `${missingItems.length} รายการที่ต้องระบุเลขที่ PO เพิ่มเติม`
+                            : `${missingItems.length} hạng mục cần bổ sung số PO`
+                          : lang === 'th'
+                          ? 'มีเลขที่ PO ครบ 100% ในช่วงเวลาที่กรอง'
+                          : 'Đầy đủ 100% số PO trong kỳ lọc'}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          );
+        }
+
+        if (blockId === 'po_missing') {
+          if (missingItems.length === 0) return null;
+          return (
+            <motion.div
+              key={blockId}
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {...blockDnd.getDropZoneProps(blockId)}
+              className={`glass-panel rounded-2xl overflow-hidden border border-amber-200/90 transition-shadow ${
+                isBlockDrop ? 'ring-2 ring-sky-400/75' : ''
+              }`}
+            >
+              <div className="px-4 sm:px-5 py-3.5 bg-amber-50/70 border-b border-amber-200/80 flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <AlertTriangle className="w-4.5 h-4.5 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="text-sm font-bold text-amber-950 leading-snug">
+                      {canAssignPo
+                        ? lang === 'th'
+                          ? `รายการที่ยังไม่มีเลขที่ PO (${missingItems.length}) — เพิ่มได้ทันทีตรงนี้`
+                          : `Hạng mục chưa có số PO (${missingItems.length}) — Bổ sung nhanh tại chỗ`
+                        : lang === 'th'
+                        ? `รายการที่ยังไม่มีเลขที่ PO (${missingItems.length})`
+                        : `Hạng mục chưa có số PO (${missingItems.length})`}
+                    </h3>
+                    <p className="text-[11px] text-amber-800 mt-0.5">
+                      {canAssignPo
+                        ? lang === 'th'
+                          ? 'กรอกเลขที่ PO แล้วกดบันทึกเพื่ออัปเดตลงในข้อมูลและรายงานทันที'
+                          : 'Nhập số PO rồi bấm Lưu để cập nhật ngay vào dữ liệu và báo cáo'
+                        : lang === 'th'
+                        ? 'รายการที่รอผู้ดูแลระบบอัปเดตเลขที่ใบสั่งซื้อ (PO)'
+                        : 'Danh sách các hạng mục đang chờ Quản trị viên cập nhật số PO'}
+                    </p>
+                  </div>
+                </div>
+                {blockCorner}
+              </div>
 
           {/* Mobile Stacked Quick-Fix Cards (< 768px) */}
           <div className="md:hidden divide-y divide-amber-200/60">
@@ -304,23 +428,35 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        </motion.div>
+          );
+        }
 
-      {/* Full PO Breakdown Table */}
-      <div className="glass-panel rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/70">
-          <h3 className="fluid-section-title font-bold text-slate-900">
-            {lang === 'th'
-              ? 'ตารางสรุปค่าใช้จ่ายตามแต่ละเลขที่ PO'
-              : 'Bảng tổng hợp chi phí theo từng số PO'}
-          </h3>
-          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-            {lang === 'th'
-              ? 'แต่ละเลขที่ PO จะรวมยอดอย่างแม่นยำจากทุกรายการย่อยที่ผูกกับ PO นั้น (รวมถึงกรณีหนึ่งใบแจ้งซ่อมแยกหลาย PO)'
-              : 'Mỗi số PO được cộng dồn chính xác từ các hạng mục có gắn PO đó (kể cả khi một phiếu tách nhiều PO).'}
-          </p>
-        </div>
+        return (
+          <motion.div
+            key={blockId}
+            layout="position"
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            {...blockDnd.getDropZoneProps(blockId)}
+            className={`glass-panel rounded-2xl overflow-hidden transition-shadow ${
+              isBlockDrop ? 'ring-2 ring-sky-400/75' : ''
+            }`}
+          >
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/70 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="fluid-section-title font-bold text-slate-900">
+                  {lang === 'th'
+                    ? 'ตารางสรุปค่าใช้จ่ายตามแต่ละเลขที่ PO'
+                    : 'Bảng tổng hợp chi phí theo từng số PO'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                  {lang === 'th'
+                    ? 'แต่ละเลขที่ PO จะรวมยอดอย่างแม่นยำจากทุกรายการย่อยที่ผูกกับ PO นั้น (รวมถึงกรณีหนึ่งใบแจ้งซ่อมแยกหลาย PO)'
+                    : 'Mỗi số PO được cộng dồn chính xác từ các hạng mục có gắn PO đó (kể cả khi một phiếu tách nhiều PO).'}
+                </p>
+              </div>
+              {blockCorner}
+            </div>
 
         {/* Mobile Cards (< 768px) */}
         <div className="md:hidden divide-y divide-slate-200/60">
@@ -430,7 +566,9 @@ export const PoTrackingView: React.FC<PoTrackingViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+          </motion.div>
+        );
+      })}
     </div>
   );
 };

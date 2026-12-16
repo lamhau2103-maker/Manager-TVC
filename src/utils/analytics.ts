@@ -815,12 +815,12 @@ export function buildDailyTrendData(
  * Category breakdown (max 5 top categories + "Khác" = strictly <= 6 colors).
  */
 export const CHART_PALETTE_6 = [
-  '#2563EB', // Cobalt Blue
-  '#0D9488', // Teal
-  '#D97706', // Amber
-  '#4F46E5', // Indigo
-  '#0284C7', // Sky
-  '#64748B', // Slate ("Khác")
+  '#14B8A6', // Luminous Teal
+  '#06B6D4', // Electric Cyan
+  '#EC4899', // Magenta Rose
+  '#F59E0B', // Luminous Amber
+  '#6366F1', // Royal Indigo
+  '#64748B', // Muted Slate ("Khác")
 ];
 
 export function buildCategoryBreakdown(items: MaintenanceItem[]) {

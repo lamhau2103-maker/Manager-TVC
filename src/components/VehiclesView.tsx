@@ -23,6 +23,12 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { motion } from 'motion/react';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './ReorderableLayout';
 import {
   EnrichedOrder,
   MaintenanceItem,
@@ -198,6 +204,18 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
   const [editingVehicle, setEditingVehicle] = useState<Vehicle | null>(null);
   const [confirmDeleteVehicleId, setConfirmDeleteVehicleId] = useState<string | null>(null);
   const [deletingVehicle, setDeletingVehicle] = useState(false);
+
+  const {
+    order: detailOrder,
+    moveByDelta: moveDetailBlock,
+    moveToTarget: moveDetailTarget,
+  } = usePersistedOrder<'profile' | 'fuel_history' | 'spend_chart' | 'orders_history'>(
+    'vehicle_detail_blocks_v1',
+    ['profile', 'fuel_history', 'spend_chart', 'orders_history']
+  );
+  const detailDnd = useDragDropReorder<'profile' | 'fuel_history' | 'spend_chart' | 'orders_history'>(
+    moveDetailTarget
+  );
 
   // Streamlined Vehicle Modal form state
   const [fPlate, setFPlate] = useState('');
@@ -534,238 +552,343 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
           </div>
         </div>
 
-        {/* Profile Header Card */}
-        <div className="glass-panel-strong rounded-2xl p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-center">
-          <div className="xl:col-span-5 flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
-            <VietnamesePlateBadge plate={activeVehicle.plate} size="lg" square />
-            <div className="min-w-0 flex-1">
-              <div className="text-base sm:text-lg font-extrabold text-slate-900 break-words">
-                {translateBrandModel(activeVehicle.brand_model, lang)}
-              </div>
-              <div className="text-xs text-slate-600 mt-0.5 break-words">
-                {translateVehicleType(activeVehicle.type, lang)} ·{' '}
-                {translateDepartment(activeVehicle.department, lang)}
-              </div>
-              <div className="text-xs text-slate-600 mt-1 break-words leading-relaxed">
-                {lang === 'th' ? 'พนักงานขับรถ:' : 'Tài xế:'}{' '}
-                <strong className="text-slate-900">
-                  {translateDriverLabel(activeVehicle.driver_name, lang)}
-                </strong>{' '}
-                · {lang === 'th' ? 'สถานะ:' : 'Trạng thái:'}{' '}
-                <strong className="text-slate-900">
-                  {translateVehicleStatus(activeVehicle.status, lang)}
-                </strong>
-              </div>
-            </div>
-          </div>
+        {(() => {
+          const hasFuelHistory = Boolean(
+            activeVehicle.fuel_records && Object.keys(activeVehicle.fuel_records).length > 0
+          );
+          const hasSpendChart = profileData.monthlySpend.length > 0;
+          const visibleDetailBlocks = detailOrder.filter((id) => {
+            if (id === 'fuel_history') return hasFuelHistory;
+            if (id === 'spend_chart') return hasSpendChart;
+            return true;
+          });
 
-          <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-3 min-w-0">
-            <div className="p-3 rounded-xl glass-tile">
-              <div className="text-[11px] text-slate-600">
-                {lang === 'th' ? 'ค่าใช้จ่ายสะสมทั้งหมด' : 'Tổng chi phí lũy kế'}
-              </div>
-              <div className="mt-1 font-mono text-base font-extrabold text-blue-700 tabular-nums">
-                {formatCompactVND(profileData.totalCost, lang)}
-              </div>
-              <div className="text-[11px] text-slate-600 mt-0.5">
-                {lang === 'th'
-                  ? `${profileData.orders.length} ใบแจ้งซ่อมบำรุง`
-                  : `${profileData.orders.length} phiếu bảo dưỡng`}
-              </div>
-            </div>
+          const moveVisibleDetail = (
+            id: 'profile' | 'fuel_history' | 'spend_chart' | 'orders_history',
+            delta: number
+          ) => {
+            const visIdx = visibleDetailBlocks.indexOf(id);
+            const targetId = visibleDetailBlocks[visIdx + delta];
+            if (targetId) {
+              moveDetailTarget(id, targetId);
+            } else {
+              moveDetailBlock(id, delta);
+            }
+          };
 
-            <div className="p-3 rounded-xl glass-tile">
-              <div className="text-[11px] text-slate-600">
-                {lang === 'th' ? 'เลขไมล์และรอบบำรุงรักษา' : 'Số km & Chu kỳ'}
-              </div>
-              <div className="mt-1 font-mono text-base font-extrabold text-slate-950 tabular-nums">
-                {activeVehicle.current_km > 0
-                  ? formatKm(activeVehicle.current_km, lang)
-                  : lang === 'th'
-                  ? 'ยังไม่บันทึก'
-                  : 'Chưa ghi'}
-              </div>
-              <div className="text-[11px] text-slate-600 mt-0.5 font-mono">
-                {lang === 'th' ? 'รอบ:' : 'Chu kỳ:'}{' '}
-                {activeVehicle.service_interval_km.toLocaleString(numLocale)}{' '}
-                {lang === 'th' ? 'กม./ครั้ง' : 'km/lần'}
-              </div>
-            </div>
+          return visibleDetailBlocks.map((blockId, visIdx) => {
+            const cornerControls = (
+              <CornerMoveControls
+                axis="vertical"
+                index={visIdx}
+                total={visibleDetailBlocks.length}
+                onMoveDelta={(delta) => moveVisibleDetail(blockId, delta)}
+                {...detailDnd.getDragHandlers(blockId)}
+              />
+            );
+            const isDrop = detailDnd.dragOverId === blockId;
 
-            <div className={`p-3 rounded-xl border ${kmColor}`}>
-              <div className="text-[11px] font-semibold">
-                {lang === 'th' ? 'สถานะรอบระยะทาง (กม.)' : 'Tình trạng chu kỳ km'}
-              </div>
-              <div className="mt-1 font-mono text-sm font-extrabold tabular-nums">
-                {profileData.kmState.label}
-              </div>
-              <div className="text-[11px] mt-0.5 font-mono">
-                {profileData.kmState.status === 'untracked'
-                  ? lang === 'th'
-                    ? 'อัปเดตเมื่อสร้างใบซ่อม'
-                    : 'Cập nhật khi lập phiếu'
-                  : profileData.kmState.kmLeft < 0
-                  ? lang === 'th'
-                    ? `เกิน ${Math.abs(profileData.kmState.kmLeft).toLocaleString(numLocale)} กม.`
-                    : `Quá ${Math.abs(profileData.kmState.kmLeft).toLocaleString(numLocale)} km`
-                  : lang === 'th'
-                  ? `เหลือ ${profileData.kmState.kmLeft.toLocaleString(numLocale)} กม.`
-                  : `Còn ${profileData.kmState.kmLeft.toLocaleString(numLocale)} km`}
-              </div>
-            </div>
+            if (blockId === 'profile') {
+              return (
+                <motion.div
+                  key={blockId}
+                  layout="position"
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  {...detailDnd.getDropZoneProps(blockId)}
+                  className={`glass-panel-strong rounded-2xl p-4 sm:p-5 space-y-3 transition-shadow ${
+                    isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                      {lang === 'th' ? 'ข้อมูลรถโดยสรุป' : 'Hồ sơ phương tiện'}
+                    </span>
+                    {cornerControls}
+                  </div>
 
-            <div className={`p-3 rounded-xl border ${regColor}`}>
-              <div className="text-[11px] font-semibold">
-                {lang === 'th' ? 'วันครบกำหนดตรวจสภาพรถ' : 'Hạn cuối đăng kiểm'}
-              </div>
-              <div className="mt-1 font-mono text-sm font-extrabold tabular-nums">
-                {activeVehicle.registration_due_date
-                  ? formatDateVN(activeVehicle.registration_due_date)
-                  : '—'}
-              </div>
-              <div className="text-[11px] mt-0.5 font-semibold">
-                {profileData.regState.label}
-              </div>
-            </div>
-          </div>
-        </div>
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-center">
+                    <div className="xl:col-span-5 flex flex-col sm:flex-row items-start sm:items-center gap-3.5 sm:gap-4 min-w-0">
+                      <VietnamesePlateBadge plate={activeVehicle.plate} size="lg" square />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-base sm:text-lg font-extrabold text-slate-900 break-words">
+                          {translateBrandModel(activeVehicle.brand_model, lang)}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-0.5 break-words">
+                          {translateVehicleType(activeVehicle.type, lang)} ·{' '}
+                          {translateDepartment(activeVehicle.department, lang)}
+                        </div>
+                        <div className="text-xs text-slate-600 mt-1 break-words leading-relaxed">
+                          {lang === 'th' ? 'พนักงานขับรถ:' : 'Tài xế:'}{' '}
+                          <strong className="text-slate-900">
+                            {translateDriverLabel(activeVehicle.driver_name, lang)}
+                          </strong>{' '}
+                          · {lang === 'th' ? 'สถานะ:' : 'Trạng thái:'}{' '}
+                          <strong className="text-slate-900">
+                            {translateVehicleStatus(activeVehicle.status, lang)}
+                          </strong>
+                        </div>
+                      </div>
+                    </div>
 
-        {/* Monthly Fuel History for this vehicle */}
-        {activeVehicle.fuel_records && Object.keys(activeVehicle.fuel_records).length > 0 && (
-          <div className="glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
-            <div className="flex items-center gap-2">
-              <Fuel className="w-4.5 h-4.5 text-amber-600 shrink-0" />
-              <h3 className="fluid-section-title font-bold text-slate-900">
-                {lang === 'th'
-                  ? `ประวัติอัตราสิ้นเปลืองน้ำมัน — ${activeVehicle.plate}`
-                  : `Lịch sử định mức nhiên liệu — ${activeVehicle.plate}`}
-              </h3>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[600px] text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-white/60 text-[11px] font-semibold text-slate-600">
-                    <th className="py-2 px-3">{lang === 'th' ? 'เดือน' : 'Tháng'}</th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'กม. เริ่มต้น (B)' : 'Km đầu (B)'}
-                    </th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'กม. สิ้นสุด (C)' : 'Km cuối (C)'}
-                    </th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'ระยะทาง' : 'Quãng đường'}
-                    </th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'น้ำมัน (A)' : 'Nhiên liệu (A)'}
-                    </th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'อัตราสิ้นเปลือง' : 'Định mức'}
-                    </th>
-                    <th className="py-2 px-3 text-right">
-                      {lang === 'th' ? 'ค่าน้ำมันเชื้อเพลิง' : 'Chi phí nhiên liệu'}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/60 tabular-nums">
-                  {Object.values(activeVehicle.fuel_records)
-                    .sort((a, b) => b.month.localeCompare(a.month))
-                    .map((rec) => {
-                      const dist = rec.end_km > rec.start_km ? rec.end_km - rec.start_km : 0;
-                      const norm = computeFuelNormPer100Km(
-                        rec.fuel_liters,
-                        rec.start_km,
-                        rec.end_km
-                      );
-                      return (
-                        <tr key={rec.month} className="hover:bg-white/50">
-                          <td className="py-2 px-3 font-semibold text-slate-900">
-                            {formatMonthLabel(rec.month, lang)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono">
-                            {rec.start_km.toLocaleString(numLocale)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono">
-                            {rec.end_km.toLocaleString(numLocale)}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono font-semibold">
-                            {dist.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono">
-                            {rec.fuel_liters.toLocaleString(numLocale)}{' '}
-                            {lang === 'th' ? 'ลิตร' : 'lít'}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono font-extrabold text-amber-700">
-                            {norm !== null
-                              ? `${formatFuelNorm(norm)} ${lang === 'th' ? 'ลิตร/100 กม.' : 'L/100km'}`
-                              : '—'}
-                          </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
-                            {formatVND(rec.fuel_cost, lang)}
-                          </td>
+                    <div className="xl:col-span-7 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4 gap-3 min-w-0">
+                      <div className="p-3 rounded-xl glass-tile">
+                        <div className="text-[11px] text-slate-600">
+                          {lang === 'th' ? 'ค่าใช้จ่ายสะสมทั้งหมด' : 'Tổng chi phí lũy kế'}
+                        </div>
+                        <div className="mt-1 font-mono text-base font-extrabold text-blue-700 tabular-nums">
+                          {formatCompactVND(profileData.totalCost, lang)}
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          {lang === 'th'
+                            ? `${profileData.orders.length} ใบแจ้งซ่อมบำรุง`
+                            : `${profileData.orders.length} phiếu bảo dưỡng`}
+                        </div>
+                      </div>
+
+                      <div className="p-3 rounded-xl glass-tile">
+                        <div className="text-[11px] text-slate-600">
+                          {lang === 'th' ? 'เลขไมล์และรอบบำรุงรักษา' : 'Số km & Chu kỳ'}
+                        </div>
+                        <div className="mt-1 font-mono text-base font-extrabold text-slate-950 tabular-nums">
+                          {activeVehicle.current_km > 0
+                            ? formatKm(activeVehicle.current_km, lang)
+                            : lang === 'th'
+                            ? 'ยังไม่บันทึก'
+                            : 'Chưa ghi'}
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5 font-mono">
+                          {lang === 'th' ? 'รอบ:' : 'Chu kỳ:'}{' '}
+                          {activeVehicle.service_interval_km.toLocaleString(numLocale)}{' '}
+                          {lang === 'th' ? 'กม./ครั้ง' : 'km/lần'}
+                        </div>
+                      </div>
+
+                      <div className={`p-3 rounded-xl border ${kmColor}`}>
+                        <div className="text-[11px] font-semibold">
+                          {lang === 'th' ? 'สถานะรอบระยะทาง (กม.)' : 'Tình trạng chu kỳ km'}
+                        </div>
+                        <div className="mt-1 font-mono text-sm font-extrabold tabular-nums">
+                          {profileData.kmState.label}
+                        </div>
+                        <div className="text-[11px] mt-0.5 font-mono">
+                          {profileData.kmState.status === 'untracked'
+                            ? lang === 'th'
+                              ? 'อัปเดตเมื่อสร้างใบซ่อม'
+                              : 'Cập nhật khi lập phiếu'
+                            : profileData.kmState.kmLeft < 0
+                            ? lang === 'th'
+                              ? `เกิน ${Math.abs(profileData.kmState.kmLeft).toLocaleString(numLocale)} กม.`
+                              : `Quá ${Math.abs(profileData.kmState.kmLeft).toLocaleString(numLocale)} km`
+                            : lang === 'th'
+                            ? `เหลือ ${profileData.kmState.kmLeft.toLocaleString(numLocale)} กม.`
+                            : `Còn ${profileData.kmState.kmLeft.toLocaleString(numLocale)} km`}
+                        </div>
+                      </div>
+
+                      <div className={`p-3 rounded-xl border ${regColor}`}>
+                        <div className="text-[11px] font-semibold">
+                          {lang === 'th' ? 'วันครบกำหนดตรวจสภาพรถ' : 'Hạn cuối đăng kiểm'}
+                        </div>
+                        <div className="mt-1 font-mono text-sm font-extrabold tabular-nums">
+                          {activeVehicle.registration_due_date
+                            ? formatDateVN(activeVehicle.registration_due_date)
+                            : '—'}
+                        </div>
+                        <div className="text-[11px] mt-0.5 font-semibold">
+                          {profileData.regState.label}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            }
+
+            if (blockId === 'fuel_history' && activeVehicle.fuel_records) {
+              return (
+                <motion.div
+                  key={blockId}
+                  layout="position"
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  {...detailDnd.getDropZoneProps(blockId)}
+                  className={`glass-panel rounded-2xl p-4 sm:p-5 space-y-3 transition-shadow ${
+                    isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Fuel className="w-4.5 h-4.5 text-amber-500 shrink-0" />
+                      <h3 className="fluid-section-title font-bold text-slate-900">
+                        {lang === 'th'
+                          ? `ประวัติอัตราสิ้นเปลืองน้ำมัน — ${activeVehicle.plate}`
+                          : `Lịch sử định mức nhiên liệu — ${activeVehicle.plate}`}
+                      </h3>
+                    </div>
+                    {cornerControls}
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[600px] text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="border-b border-white/60 text-[11px] font-semibold text-slate-600">
+                          <th className="py-2 px-3">{lang === 'th' ? 'เดือน' : 'Tháng'}</th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'กม. เริ่มต้น (B)' : 'Km đầu (B)'}
+                          </th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'กม. สิ้นสุด (C)' : 'Km cuối (C)'}
+                          </th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'ระยะทาง' : 'Quãng đường'}
+                          </th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'น้ำมัน (A)' : 'Nhiên liệu (A)'}
+                          </th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'อัตราสิ้นเปลือง' : 'Định mức'}
+                          </th>
+                          <th className="py-2 px-3 text-right">
+                            {lang === 'th' ? 'ค่าน้ำมันเชื้อเพลิง' : 'Chi phí nhiên liệu'}
+                          </th>
                         </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        )}
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/60 tabular-nums">
+                        {Object.values(activeVehicle.fuel_records)
+                          .sort((a, b) => b.month.localeCompare(a.month))
+                          .map((rec) => {
+                            const dist = rec.end_km > rec.start_km ? rec.end_km - rec.start_km : 0;
+                            const norm = computeFuelNormPer100Km(
+                              rec.fuel_liters,
+                              rec.start_km,
+                              rec.end_km
+                            );
+                            return (
+                              <tr key={rec.month} className="hover:bg-white/50">
+                                <td className="py-2 px-3 font-semibold text-slate-900">
+                                  {formatMonthLabel(rec.month, lang)}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono">
+                                  {rec.start_km.toLocaleString(numLocale)}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono">
+                                  {rec.end_km.toLocaleString(numLocale)}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-semibold">
+                                  {dist.toLocaleString(numLocale)} {lang === 'th' ? 'กม.' : 'km'}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono">
+                                  {rec.fuel_liters.toLocaleString(numLocale)}{' '}
+                                  {lang === 'th' ? 'ลิตร' : 'lít'}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-extrabold text-amber-700">
+                                  {norm !== null
+                                    ? `${formatFuelNorm(norm)} ${lang === 'th' ? 'ลิตร/100 กม.' : 'L/100km'}`
+                                    : '—'}
+                                </td>
+                                <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                                  {formatVND(rec.fuel_cost, lang)}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                </motion.div>
+              );
+            }
 
-        {/* Monthly spend chart for this vehicle */}
-        {profileData.monthlySpend.length > 0 && (
-          <div className="glass-panel rounded-2xl p-4 sm:p-5 min-w-0">
-            <h3 className="fluid-section-title font-bold text-slate-900 break-words">
-              {lang === 'th'
-                ? `ค่าใช้จ่ายบำรุงรักษารายเดือนของรถ ${activeVehicle.plate}`
-                : `Chi phí bảo dưỡng theo từng tháng của xe ${activeVehicle.plate}`}
-            </h3>
-            <p className="text-xs sm:text-[11px] text-slate-500 mb-3">
-              {lang === 'th'
-                ? 'ติดตามความผันผวนของค่าใช้จ่ายเพื่อตรวจจับความเสื่อมสภาพของรถได้ตั้งแต่เนิ่นๆ'
-                : 'Theo dõi biến động chi phí để phát hiện sớm xe xuống cấp'}
-            </p>
-            <div className="w-full h-52 sm:h-60 min-w-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={profileData.monthlySpend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#475569' }} />
-                  <YAxis
-                    tickFormatter={(v) => formatCompactVND(Number(v), lang)}
-                    tick={{ fontSize: 11, fill: '#64748b' }}
-                    width={56}
-                  />
-                  <Tooltip formatter={(v: unknown) => formatVND(Number(v) || 0, lang)} />
-                  <Bar dataKey="cost" fill="#2563EB" radius={[6, 6, 0, 0]} barSize={32} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
+            if (blockId === 'spend_chart') {
+              return (
+                <motion.div
+                  key={blockId}
+                  layout="position"
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  {...detailDnd.getDropZoneProps(blockId)}
+                  className={`glass-panel rounded-2xl p-4 sm:p-5 min-w-0 transition-shadow ${
+                    isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                  }`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
+                    <div className="min-w-0 flex-1">
+                      <h3 className="fluid-section-title font-bold text-slate-900 break-words">
+                        {lang === 'th'
+                          ? `ค่าใช้จ่ายบำรุงรักษารายเดือนของรถ ${activeVehicle.plate}`
+                          : `Chi phí bảo dưỡng theo từng tháng của xe ${activeVehicle.plate}`}
+                      </h3>
+                      <p className="text-xs sm:text-[11px] text-slate-500 mt-0.5">
+                        {lang === 'th'
+                          ? 'ติดตามความผันผวนของค่าใช้จ่ายเพื่อตรวจจับความเสื่อมสภาพของรถได้ตั้งแต่เนิ่นๆ'
+                          : 'Theo dõi biến động chi phí để phát hiện sớm xe xuống cấp'}
+                      </p>
+                    </div>
+                    {cornerControls}
+                  </div>
+                  <div className="w-full h-52 sm:h-60 min-w-0">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={profileData.monthlySpend} margin={{ top: 6, right: 8, left: 0, bottom: 0 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(129, 140, 248, 0.16)" vertical={false} />
+                        <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#cbd5e1' }} />
+                        <YAxis
+                          tickFormatter={(v) => formatCompactVND(Number(v), lang)}
+                          tick={{ fontSize: 11, fill: '#94a3b8' }}
+                          width={56}
+                        />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'rgba(17, 21, 44, 0.95)',
+                            borderRadius: 12,
+                            border: '1px solid rgba(129, 140, 248, 0.45)',
+                            color: '#eef2ff',
+                            fontSize: 12,
+                          }}
+                          formatter={(v: unknown) => formatVND(Number(v) || 0, lang)}
+                        />
+                        <Bar dataKey="cost" fill="#22D3EE" radius={[6, 6, 0, 0]} barSize={32} />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </motion.div>
+              );
+            }
 
-        {/* Full History Table */}
-        <OrdersTable
-          orders={profileData.orders}
-          canModifyOrders={isAdmin}
-          title={
-            lang === 'th'
-              ? `ประวัติใบแจ้งซ่อมบำรุงทั้งหมด — ${activeVehicle.plate}`
-              : `Lịch sử toàn bộ phiếu bảo dưỡng — ${activeVehicle.plate}`
-          }
-          subtitle={
-            lang === 'th'
-              ? 'คลิกที่แต่ละใบเพื่อดูรายการซ่อมย่อยและเลขที่ PO ทั้งหมด'
-              : 'Bấm vào từng phiếu để xem đầy đủ hạng mục và số PO'
-          }
-          onOpenVehicle={(vid) => onSelectVehicle(vid)}
-          onEditOrder={onEditOrder}
-          onDeleteOrder={onDeleteOrder}
-          onFilterByPo={onFilterByPo}
-          onAddNew={
-            canCreateOrderForActiveVehicle
-              ? () => onOpenNewOrderForVehicle(activeVehicle.id)
-              : undefined
-          }
-        />
+            return (
+              <motion.div
+                key={blockId}
+                layout="position"
+                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                {...detailDnd.getDropZoneProps(blockId)}
+                className={`rounded-2xl transition-shadow ${
+                  isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                }`}
+              >
+                <OrdersTable
+                  orders={profileData.orders}
+                  canModifyOrders={isAdmin}
+                  title={
+                    lang === 'th'
+                      ? `ประวัติใบแจ้งซ่อมบำรุงทั้งหมด — ${activeVehicle.plate}`
+                      : `Lịch sử toàn bộ phiếu bảo dưỡng — ${activeVehicle.plate}`
+                  }
+                  subtitle={
+                    lang === 'th'
+                      ? 'คลิกที่แต่ละใบเพื่อดูรายการซ่อมย่อยและเลขที่ PO ทั้งหมด'
+                      : 'Bấm vào từng phiếu để xem đầy đủ hạng mục và số PO'
+                  }
+                  onOpenVehicle={(vid) => onSelectVehicle(vid)}
+                  onEditOrder={onEditOrder}
+                  onDeleteOrder={onDeleteOrder}
+                  onFilterByPo={onFilterByPo}
+                  onAddNew={
+                    canCreateOrderForActiveVehicle
+                      ? () => onOpenNewOrderForVehicle(activeVehicle.id)
+                      : undefined
+                  }
+                  cornerControls={cornerControls}
+                />
+              </motion.div>
+            );
+          });
+        })()}
 
         {showModal && renderVehicleModal()}
       </div>
@@ -1188,9 +1311,9 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                 onClick={() => onSelectVehicle(v.id)}
                 className={`w-full text-left glass-panel rounded-2xl p-4 space-y-3 transition-all touch-press ${
                   regUrgent
-                    ? 'border-red-300/90 bg-linear-to-br from-red-50/65 via-white/55 to-white/45'
+                    ? 'border-rose-400/60! bg-linear-to-br! from-rose-500/18! via-indigo-950/60! to-pink-500/10!'
                     : km.status === 'overdue'
-                    ? 'border-amber-300/90 bg-linear-to-br from-amber-50/55 via-white/55 to-white/45'
+                    ? 'border-amber-400/60! bg-linear-to-br! from-amber-500/18! via-indigo-950/60! to-orange-500/10!'
                     : ''
                 }`}
               >
@@ -1204,12 +1327,12 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                     </div>
                   </div>
                   <span
-                    className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                    className={`px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 border ${
                       v.status === 'Đang hoạt động'
-                        ? 'bg-emerald-100/90 text-emerald-800'
+                        ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/35'
                         : v.status === 'Đang bảo dưỡng'
-                        ? 'bg-amber-100/90 text-amber-800'
-                        : 'bg-slate-200/80 text-slate-600'
+                        ? 'bg-amber-500/20 text-amber-200 border-amber-400/35'
+                        : 'bg-indigo-950/80 text-slate-300 border-indigo-400/25'
                     }`}
                   >
                     {translateVehicleStatus(v.status, lang)}
@@ -1239,8 +1362,8 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   <div
                     className={`p-2 rounded-xl border ${
                       regUrgent
-                        ? 'bg-red-50/90 border-red-200'
-                        : 'bg-white/55 border-white/80'
+                        ? 'bg-rose-500/18 border-rose-400/40'
+                        : 'bg-indigo-950/55 border-indigo-400/20'
                     }`}
                   >
                     <div className="text-[10.5px] font-semibold text-slate-500">
@@ -1268,10 +1391,10 @@ export const VehiclesView: React.FC<VehiclesViewProps> = ({
                   <div
                     className={`p-2 rounded-xl border ${
                       km.status === 'overdue'
-                        ? 'bg-red-50/90 border-red-200'
+                        ? 'bg-rose-500/18 border-rose-400/40'
                         : km.status === 'upcoming'
-                        ? 'bg-amber-50/90 border-amber-200'
-                        : 'bg-white/55 border-white/80'
+                        ? 'bg-amber-500/18 border-amber-400/40'
+                        : 'bg-indigo-950/55 border-indigo-400/20'
                     }`}
                   >
                     <div className="text-[10.5px] font-semibold text-slate-500">

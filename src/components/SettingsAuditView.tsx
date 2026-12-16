@@ -8,9 +8,15 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AuditLogEntry, Vehicle } from '../types';
 import { formatDateTimeVN } from '../utils/format';
 import { useLanguage } from '../contexts/LanguageContext';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './ReorderableLayout';
 
 interface SettingsAuditViewProps {
   auditLogs: AuditLogEntry[];
@@ -46,6 +52,20 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
 }) => {
   const { lang } = useLanguage();
   const [filterAction, setFilterAction] = useState<'ALL' | AuditLogEntry['action']>('ALL');
+  const { order: blockOrder, moveByDelta, moveToTarget } = usePersistedOrder<
+    'tools_row' | 'audit_log'
+  >('settings_blocks_v1', ['tools_row', 'audit_log']);
+  const blockDnd = useDragDropReorder<'tools_row' | 'audit_log'>(moveToTarget);
+
+  const {
+    order: topCardOrder,
+    moveByDelta: moveTopCard,
+    moveToTarget: moveTopCardTarget,
+  } = usePersistedOrder<'data_source' | 'data_actions'>('settings_top_cards_v1', [
+    'data_source',
+    'data_actions',
+  ]);
+  const topCardDnd = useDragDropReorder<'data_source' | 'data_actions'>(moveTopCardTarget);
 
   // Admin-only 2-step purge all vehicles + maintenance tickets
   const [purgeConfirmStep, setPurgeConfirmStep] = useState<0 | 1 | 2>(0);
@@ -100,73 +120,141 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Data Source & Tools */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex items-start gap-2.5">
-            <Database className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <h3 className="fluid-section-title font-bold text-slate-900">
-                {lang === 'th'
-                  ? 'แหล่งข้อมูลและโครงสร้าง 3 ตารางเชื่อมโยง'
-                  : 'Nguồn dữ liệu & Kiến trúc 3 bảng quan hệ'}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                {lang === 'th'
-                  ? 'ซิงค์ข้อมูลแบบเรียลไทม์โดยตรงผ่าน Supabase Realtime ระหว่างทุกอุปกรณ์'
-                  : 'Đồng bộ dữ liệu thời gian thực trực tiếp trên Supabase Realtime giữa mọi thiết bị'}
-              </p>
-            </div>
-          </div>
+      {blockOrder.map((blockId, blockIdx) => {
+        const blockCorner = (
+          <CornerMoveControls
+            axis="vertical"
+            index={blockIdx}
+            total={blockOrder.length}
+            onMoveDelta={(delta) => moveByDelta(blockId, delta)}
+            {...blockDnd.getDragHandlers(blockId)}
+          />
+        );
+        const isBlockDrop = blockDnd.dragOverId === blockId;
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-            <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
-              <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
-                vehicles
+        if (blockId === 'tools_row') {
+          return (
+            <motion.div
+              key={blockId}
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {...blockDnd.getDropZoneProps(blockId)}
+              className={`space-y-2 rounded-2xl transition-shadow ${
+                isBlockDrop ? 'ring-2 ring-sky-400/75 p-1' : ''
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  {lang === 'th' ? 'ระบบและข้อมูล' : 'Hệ thống & Dữ liệu'}
+                </span>
+                {blockCorner}
               </div>
-              <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {vehicleCount}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'th' ? 'ทะเบียนรถ' : 'hồ sơ xe'}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
-              <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
-                maintenance_tickets
-              </div>
-              <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {orderCount}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'th' ? 'ใบแจ้งซ่อมบำรุง' : 'phiếu bảo dưỡng'}
-              </div>
-            </div>
-            <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
-              <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
-                maintenance_items
-              </div>
-              <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {itemCount}
-              </div>
-              <div className="text-[11px] text-slate-500">
-                {lang === 'th' ? 'รายการย่อย (ระบุ PO)' : 'hạng mục (gắn PO)'}
-              </div>
-            </div>
-          </div>
-        </div>
 
-        <div className="lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3">
-          <div>
-            <h3 className="fluid-section-title font-bold text-slate-900">
-              {lang === 'th' ? 'เครื่องมือจัดการข้อมูล' : 'Thao tác dữ liệu'}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-              {lang === 'th'
-                ? 'นำเข้าข้อมูลจำนวนมากจาก Excel/CSV (UPSERT) หรือส่งออกไฟล์สำรองข้อมูลเป็น Excel'
-                : 'Nhập hàng loạt từ Excel/CSV (UPSERT) hoặc xuất sao lưu dữ liệu ra Excel.'}
-            </p>
-          </div>
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                {topCardOrder.map((cardId, cardIdx) => {
+                  const cardCorner = (
+                    <CornerMoveControls
+                      axis="horizontal"
+                      index={cardIdx}
+                      total={topCardOrder.length}
+                      onMoveDelta={(delta) => moveTopCard(cardId, delta)}
+                      {...topCardDnd.getDragHandlers(cardId)}
+                    />
+                  );
+                  const isCardDrop = topCardDnd.dragOverId === cardId;
+
+                  if (cardId === 'data_source') {
+                    return (
+                      <motion.div
+                        key={cardId}
+                        layout="position"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        {...topCardDnd.getDropZoneProps(cardId)}
+                        className={`lg:col-span-7 glass-panel rounded-2xl p-4 sm:p-5 space-y-3 ${
+                          isCardDrop ? 'ring-2 ring-sky-400/75' : ''
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <Database className="w-5 h-5 text-sky-400 shrink-0 mt-0.5" />
+                            <div className="min-w-0">
+                              <h3 className="fluid-section-title font-bold text-slate-900">
+                                {lang === 'th'
+                                  ? 'แหล่งข้อมูลและโครงสร้าง 3 ตารางเชื่อมโยง'
+                                  : 'Nguồn dữ liệu & Kiến trúc 3 bảng quan hệ'}
+                              </h3>
+                              <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                                {lang === 'th'
+                                  ? 'ซิงค์ข้อมูลแบบเรียลไทม์โดยตรงผ่าน Supabase Realtime ระหว่างทุกอุปกรณ์'
+                                  : 'Đồng bộ dữ liệu thời gian thực trực tiếp trên Supabase Realtime giữa mọi thiết bị'}
+                              </p>
+                            </div>
+                          </div>
+                          {cardCorner}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                          <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
+                            <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
+                              vehicles
+                            </div>
+                            <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                              {vehicleCount}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {lang === 'th' ? 'ทะเบียนรถ' : 'hồ sơ xe'}
+                            </div>
+                          </div>
+                          <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
+                            <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
+                              maintenance_tickets
+                            </div>
+                            <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                              {orderCount}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {lang === 'th' ? 'ใบแจ้งซ่อมบำรุง' : 'phiếu bảo dưỡng'}
+                            </div>
+                          </div>
+                          <div className="p-3 rounded-xl bg-white/75 border border-slate-200/70">
+                            <div className="font-mono text-[11px] font-semibold text-slate-500 break-all">
+                              maintenance_items
+                            </div>
+                            <div className="font-mono text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
+                              {itemCount}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {lang === 'th' ? 'รายการย่อย (ระบุ PO)' : 'hạng mục (gắn PO)'}
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    );
+                  }
+
+                  return (
+                    <motion.div
+                      key={cardId}
+                      layout="position"
+                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                      {...topCardDnd.getDropZoneProps(cardId)}
+                      className={`lg:col-span-5 glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 ${
+                        isCardDrop ? 'ring-2 ring-sky-400/75' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <h3 className="fluid-section-title font-bold text-slate-900">
+                            {lang === 'th' ? 'เครื่องมือจัดการข้อมูล' : 'Thao tác dữ liệu'}
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                            {lang === 'th'
+                              ? 'นำเข้าข้อมูลจำนวนมากจาก Excel/CSV (UPSERT) หรือส่งออกไฟล์สำรองข้อมูลเป็น Excel'
+                              : 'Nhập hàng loạt từ Excel/CSV (UPSERT) hoặc xuất sao lưu dữ liệu ra Excel.'}
+                          </p>
+                        </div>
+                        {cardCorner}
+                      </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -244,53 +332,69 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
               {purgeError}
             </div>
           )}
-        </div>
-      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          );
+        }
 
-      {/* Audit Log */}
-      <div className="glass-panel rounded-2xl overflow-hidden">
-        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/70 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2">
-            <History className="w-4.5 h-4.5 text-blue-600 shrink-0 mt-0.5" />
-            <div>
-              <h3 className="fluid-section-title font-bold text-slate-900">
-                {lang === 'th' ? 'บันทึกประวัติการเปลี่ยนแปลง (Audit Log)' : 'Nhật ký thay đổi (Audit Log)'}
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {lang === 'th'
-                  ? 'บันทึกอัตโนมัติทุกการเพิ่ม แก้ไข ลบใบซ่อม ระบุ PO อัตราสิ้นเปลืองน้ำมัน และนำเข้า Excel'
-                  : 'Ghi nhận tự động mọi thao tác thêm, sửa, xóa phiếu, gán PO, định mức nhiên liệu và nhập Excel'}
-              </p>
-            </div>
-          </div>
+        return (
+          <motion.div
+            key={blockId}
+            layout="position"
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            {...blockDnd.getDropZoneProps(blockId)}
+            className={`glass-panel rounded-2xl overflow-hidden transition-shadow ${
+              isBlockDrop ? 'ring-2 ring-sky-400/75' : ''
+            }`}
+          >
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200/70 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2">
+                <History className="w-4.5 h-4.5 text-sky-400 shrink-0 mt-0.5" />
+                <div>
+                  <h3 className="fluid-section-title font-bold text-slate-900">
+                    {lang === 'th' ? 'บันทึกประวัติการเปลี่ยนแปลง (Audit Log)' : 'Nhật ký thay đổi (Audit Log)'}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {lang === 'th'
+                      ? 'บันทึกอัตโนมัติทุกการเพิ่ม แก้ไข ลบใบซ่อม ระบุ PO อัตราสิ้นเปลืองน้ำมัน และนำเข้า Excel'
+                      : 'Ghi nhận tự động mọi thao tác thêm, sửa, xóa phiếu, gán PO, định mức nhiên liệu và nhập Excel'}
+                  </p>
+                </div>
+              </div>
 
-          <div className="w-full sm:w-auto scroll-snap-x">
-            <div className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl glass-segment min-w-max">
-              {(
-                [
-                  { id: 'ALL', label: lang === 'th' ? 'ทั้งหมด' : 'Tất cả' },
-                  { id: 'CREATE', label: lang === 'th' ? 'เพิ่มใหม่' : 'Thêm mới' },
-                  { id: 'UPDATE', label: lang === 'th' ? 'อัปเดต' : 'Cập nhật' },
-                  { id: 'DELETE', label: lang === 'th' ? 'ลบข้อมูล' : 'Xóa' },
-                  { id: 'IMPORT', label: lang === 'th' ? 'นำเข้า Excel' : 'Nhập Excel' },
-                ] as const
-              ).map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setFilterAction(t.id)}
-                  className={`px-3.5 min-h-[38px] sm:min-h-[32px] py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${
-                    filterAction === t.id
-                      ? 'tab-3d-active'
-                      : 'tab-3d'
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+              <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                <div className="flex-1 sm:flex-initial scroll-snap-x">
+                  <div className="inline-flex items-center gap-1.5 p-1.5 rounded-2xl glass-segment min-w-max">
+                    {(
+                      [
+                        { id: 'ALL', label: lang === 'th' ? 'ทั้งหมด' : 'Tất cả' },
+                        { id: 'CREATE', label: lang === 'th' ? 'เพิ่มใหม่' : 'Thêm mới' },
+                        { id: 'UPDATE', label: lang === 'th' ? 'อัปเดต' : 'Cập nhật' },
+                        { id: 'DELETE', label: lang === 'th' ? 'ลบข้อมูล' : 'Xóa' },
+                        { id: 'IMPORT', label: lang === 'th' ? 'นำเข้า Excel' : 'Nhập Excel' },
+                      ] as const
+                    ).map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setFilterAction(t.id)}
+                        className={`px-3.5 min-h-[38px] sm:min-h-[32px] py-1.5 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 ${
+                          filterAction === t.id
+                            ? 'tab-3d-active'
+                            : 'tab-3d'
+                        }`}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {blockCorner}
+              </div>
             </div>
-          </div>
-        </div>
 
         {/* Mobile Audit Cards (< 768px) */}
         <div className="md:hidden divide-y divide-slate-200/60">
@@ -376,7 +480,9 @@ export const SettingsAuditView: React.FC<SettingsAuditViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+          </motion.div>
+        );
+      })}
     </div>
   );
 };

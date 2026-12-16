@@ -646,10 +646,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
           {/* Expandable Admin Bulk Plate Pre-loader */}
           {effectiveIsAdmin && showAdminPanel && (
-            <div className="p-4 rounded-2xl bg-linear-to-br from-blue-50/85 via-white/70 to-sky-50/75 backdrop-blur-xl border border-blue-200/80 space-y-3 shadow-sm">
+            <div className="p-4 rounded-2xl bg-linear-to-br from-indigo-950/75 via-slate-900/70 to-cyan-950/55 backdrop-blur-xl border border-cyan-400/35 space-y-3 shadow-sm">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-blue-950 flex items-center gap-1.5">
+                  <div className="text-xs font-bold text-cyan-200 flex items-center gap-1.5">
                     <ListPlus className="w-4 h-4 text-blue-600" />
                     {om.adminPanelTitle}
                   </div>
@@ -931,10 +931,10 @@ export const OrderFormModal: React.FC<OrderFormModalProps> = ({
 
               {/* Compact scientific vehicle context strip when a plate is selected */}
               {selectedVehicle && (
-                <div className="rounded-xl bg-linear-to-r from-blue-50/70 via-white/60 to-sky-50/60 border border-white/90 p-3 space-y-2">
+                <div className="rounded-xl bg-linear-to-r from-indigo-950/65 via-slate-900/55 to-cyan-950/45 border border-indigo-400/30 p-3 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono font-extrabold text-blue-900 bg-white/85 px-2 py-0.5 rounded-md border border-blue-200/80">
+                      <span className="font-mono font-extrabold text-cyan-200 bg-indigo-950/80 px-2 py-0.5 rounded-md border border-cyan-400/35">
                         {selectedVehicle.plate}
                       </span>
                       <span className="font-bold text-slate-900">

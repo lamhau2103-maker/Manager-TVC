@@ -17,11 +17,46 @@ import {
   YAxis,
 } from 'recharts';
 import { BarChart3, Plus, Sparkles } from 'lucide-react';
+import { motion } from 'motion/react';
 import { GlobalFilters } from '../types';
 import { formatCompactVND, formatVND } from '../utils/format';
 import { normalizePlateKey } from '../utils/plate';
 import { useLanguage } from '../contexts/LanguageContext';
 import { translateAction, translateCategory } from '../i18n/translations';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './ReorderableLayout';
+
+type ChartBlockId =
+  | 'daily_trend'
+  | 'category_donut'
+  | 'top_vehicles'
+  | 'po_breakdown'
+  | 'six_month_budget'
+  | 'repair_vs_replace'
+  | 'recurring_items';
+
+const DEFAULT_CHART_ORDER: readonly ChartBlockId[] = [
+  'daily_trend',
+  'category_donut',
+  'top_vehicles',
+  'po_breakdown',
+  'six_month_budget',
+  'repair_vs_replace',
+  'recurring_items',
+];
+
+const CHART_COL_SPAN: Record<ChartBlockId, string> = {
+  daily_trend: 'xl:col-span-7',
+  category_donut: 'xl:col-span-5',
+  top_vehicles: 'xl:col-span-6',
+  po_breakdown: 'xl:col-span-6',
+  six_month_budget: 'xl:col-span-6',
+  repair_vs_replace: 'xl:col-span-6',
+  recurring_items: 'xl:col-span-12',
+};
 
 function useViewportWidth() {
   const [state, setState] = useState(() => ({
@@ -135,14 +170,14 @@ interface DashboardChartsProps {
 }
 
 const GLASS_TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'rgba(255, 255, 255, 0.90)',
-  backdropFilter: 'blur(16px) saturate(180%)',
-  WebkitBackdropFilter: 'blur(16px) saturate(180%)',
+  backgroundColor: 'rgba(17, 21, 44, 0.95)',
+  backdropFilter: 'blur(18px) saturate(165%)',
+  WebkitBackdropFilter: 'blur(18px) saturate(165%)',
   borderRadius: 14,
-  border: '1px solid rgba(255, 255, 255, 0.95)',
-  boxShadow: '0 14px 32px -10px rgba(15, 23, 42, 0.22), 0 4px 12px -4px rgba(37, 99, 235, 0.12)',
+  border: '1px solid rgba(129, 140, 248, 0.42)',
+  boxShadow: '0 16px 36px -10px rgba(7, 9, 22, 0.78), 0 0 18px -4px rgba(34, 211, 238, 0.22)',
   fontSize: 12,
-  color: '#0f172a',
+  color: '#eef2ff',
 };
 
 const ChartCard: React.FC<{
@@ -164,7 +199,11 @@ const ChartCard: React.FC<{
           {subtitle}
         </p>
       </div>
-      {rightSlot}
+      {rightSlot && (
+        <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+          {rightSlot}
+        </div>
+      )}
     </div>
     <div className="flex-1 min-w-0 w-full">{children}</div>
   </div>
@@ -234,6 +273,14 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   const { lang, t } = useLanguage();
   const [dailyMode, setDailyMode] = useState<'cumulative' | 'daily'>('cumulative');
   const { isMobile, orientSeq } = useViewportWidth();
+  const { order: chartOrder, moveByDelta, moveToTarget } = usePersistedOrder<ChartBlockId>(
+    'dashboard_charts_v1',
+    DEFAULT_CHART_ORDER
+  );
+  const { dragOverId, getDragHandlers, getDropZoneProps } = useDragDropReorder<ChartBlockId>(
+    moveToTarget
+  );
+
   const topPoSlice = poData.slice(0, 10);
 
   const sixMonthWithBudget = sixMonthSeries.map((m) => ({
@@ -248,13 +295,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
   const totalPoSliceCost = topPoSlice.reduce((s, r) => s + r.totalCost, 0);
   const normalizedActivePlate = normalizePlateKey(activePlateKey);
 
-  return (
-    <section aria-label={lang === 'th' ? 'กราฟวิเคราะห์ข้อมูล' : 'Biểu đồ phân tích'} className="space-y-4">
-      {/* Row 1: Daily trend (7 cols) + Category Donut (5 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Chart 1 */}
+  const renderChartBlock = (id: ChartBlockId, cornerControls: React.ReactNode) => {
+    if (id === 'daily_trend') {
+      return (
         <ChartCard
-          className="xl:col-span-7 min-w-0"
           title={lang === 'th' ? 'แนวโน้มค่าใช้จ่ายรายวันในเดือน' : 'Chi phí diễn biến thế nào trong tháng?'}
           subtitle={
             lang === 'th'
@@ -262,32 +306,31 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
               : `So sánh ${periodLabel} với ${prevLabel} (đường nét đứt) · Đơn vị: VNĐ`
           }
           rightSlot={
-            !isDailyEmpty ? (
-              <div className="inline-flex gap-1.5 p-1 rounded-xl glass-segment text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => setDailyMode('cumulative')}
-                  className={`px-3 min-h-[34px] sm:min-h-[28px] py-1 rounded-lg font-bold ${
-                    dailyMode === 'cumulative'
-                      ? 'tab-3d-active'
-                      : 'tab-3d'
-                  }`}
-                >
-                  {t.charts.cumMode}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDailyMode('daily')}
-                  className={`px-3 min-h-[34px] sm:min-h-[28px] py-1 rounded-lg font-bold ${
-                    dailyMode === 'daily'
-                      ? 'tab-3d-active'
-                      : 'tab-3d'
-                  }`}
-                >
-                  {t.charts.dayMode}
-                </button>
-              </div>
-            ) : undefined
+            <>
+              {!isDailyEmpty && (
+                <div className="inline-flex gap-1.5 p-1 rounded-xl glass-segment text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() => setDailyMode('cumulative')}
+                    className={`px-3 min-h-[34px] sm:min-h-[28px] py-1 rounded-lg font-bold ${
+                      dailyMode === 'cumulative' ? 'tab-3d-active' : 'tab-3d'
+                    }`}
+                  >
+                    {t.charts.cumMode}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDailyMode('daily')}
+                    className={`px-3 min-h-[34px] sm:min-h-[28px] py-1 rounded-lg font-bold ${
+                      dailyMode === 'daily' ? 'tab-3d-active' : 'tab-3d'
+                    }`}
+                  >
+                    {t.charts.dayMode}
+                  </button>
+                </div>
+              )}
+              {cornerControls}
+            </>
           }
         >
           {isDailyEmpty ? (
@@ -310,22 +353,22 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                 >
                   <defs>
                     <linearGradient id="costGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.34} />
-                      <stop offset="55%" stopColor="#3B82F6" stopOpacity={0.14} />
-                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0.01} />
+                      <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.42} />
+                      <stop offset="52%" stopColor="#6366F1" stopOpacity={0.18} />
+                      <stop offset="95%" stopColor="#EC4899" stopOpacity={0.03} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.3)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(129, 140, 248, 0.16)" vertical={false} />
                   <XAxis
                     dataKey="day"
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#cbd5e1' }}
                     tickLine={false}
-                    axisLine={{ stroke: 'rgba(148,163,184,0.45)' }}
+                    axisLine={{ stroke: 'rgba(129, 140, 248, 0.26)' }}
                     interval={isMobile ? 5 : 2}
                   />
                   <YAxis
                     tickFormatter={(v) => formatCompactVND(Number(v), lang)}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#94a3b8' }}
                     tickLine={false}
                     axisLine={false}
                     width={isMobile ? 48 : 64}
@@ -350,7 +393,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <Legend
                     verticalAlign="bottom"
                     iconType="circle"
-                    wrapperStyle={{ fontSize: 11, paddingTop: 6 }}
+                    wrapperStyle={{ fontSize: 11, paddingTop: 6, color: '#cbd5e1' }}
                     formatter={(v) =>
                       v === 'cumCurrent' || v === 'currentCost' ? periodLabel : prevLabel
                     }
@@ -358,14 +401,15 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <Area
                     type="monotone"
                     dataKey={dailyMode === 'cumulative' ? 'cumCurrent' : 'currentCost'}
-                    stroke="#2563EB"
+                    stroke="#22D3EE"
                     strokeWidth={2.5}
                     fill="url(#costGrad)"
                   />
                   <Line
                     type="monotone"
                     dataKey={dailyMode === 'cumulative' ? 'cumPrev' : 'prevCost'}
-                    stroke="#64748B"
+                    stroke="#FDE68A"
+                    strokeOpacity={0.75}
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={false}
@@ -375,16 +419,19 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
+      );
+    }
 
-        {/* Chart 2 */}
+    if (id === 'category_donut') {
+      return (
         <ChartCard
-          className="xl:col-span-5 min-w-0"
           title={lang === 'th' ? 'ค่าใช้จ่ายถูกใช้ไปกับหมวดหมู่ใดบ้าง?' : 'Tiền đang đi vào đâu?'}
           subtitle={
             lang === 'th'
               ? 'สัดส่วนตามหมวดหมู่งานซ่อม (สูงสุด 6 สี) · คลิกเพื่อกรอง'
               : 'Phân bổ theo nhóm hạng mục (tối đa 6 màu) · Bấm vào lát cắt để lọc'
           }
+          rightSlot={cornerControls}
         >
           {categoryData.length === 0 ? (
             <EmptyChartBanner
@@ -464,8 +511,8 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       }
                       className={`w-full min-h-[40px] sm:min-h-[34px] flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl text-xs transition-all ${
                         selected
-                          ? 'bg-blue-600/12 ring-1 ring-blue-400/60 shadow-2xs'
-                          : 'hover:bg-white/70'
+                          ? 'bg-sky-500/15 ring-1 ring-sky-400/60 shadow-2xs'
+                          : 'hover:bg-white/10'
                       } ${c.isGroupedOther ? 'cursor-default' : 'cursor-pointer'}`}
                     >
                       <div className="flex items-center gap-2 min-w-0">
@@ -492,19 +539,19 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
-      </div>
+      );
+    }
 
-      {/* Row 2: Top 10 Vehicles (6 cols) + PO Breakdown (6 cols) */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Chart 3: Side-by-side Vehicle Cost Comparison (Current vs Previous) */}
+    if (id === 'top_vehicles') {
+      return (
         <ChartCard
-          className="xl:col-span-6 min-w-0"
           title={lang === 'th' ? 'รถคันใดมีค่าใช้จ่ายสูงสุดเทียบช่วงก่อน?' : 'Xe nào tốn nhiều nhất so với kỳ trước?'}
           subtitle={
             lang === 'th'
               ? `จัดอันดับ Top 10 คัน: ${periodLabel} เทียบ ${prevLabel} · คลิกแท่งกราฟเพื่อกรองตารางด้านล่าง`
               : `So sánh Top 10 xe: ${periodLabel} vs ${prevLabel} · Bấm cột để lọc bảng phiếu bên dưới`
           }
+          rightSlot={cornerControls}
         >
           {topVehicles.length === 0 ? (
             <EmptyChartBanner
@@ -524,14 +571,14 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
-                    stroke="rgba(148,163,184,0.3)"
+                    stroke="rgba(129, 140, 248, 0.16)"
                     horizontal={false}
                   />
                   <XAxis
                     type="number"
                     tickCount={isMobile ? 4 : 5}
                     tickFormatter={(v) => formatCompactVND(Number(v), lang)}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#cbd5e1' }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -541,7 +588,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     width={isMobile ? 76 : 92}
                     tick={{
                       fontSize: isMobile ? 10 : 11,
-                      fill: '#0f172a',
+                      fill: '#eef2ff',
                       fontFamily: 'JetBrains Mono',
                       fontWeight: 600,
                     }}
@@ -549,7 +596,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: 'rgba(37,99,235,0.07)' }}
+                    cursor={{ fill: 'rgba(99, 102, 241, 0.12)' }}
                     contentStyle={GLASS_TOOLTIP_STYLE}
                     formatter={(value: unknown, name: unknown) => {
                       const num = Number(value) || 0;
@@ -591,7 +638,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       return (
                         <Cell
                           key={entry.vehicleId}
-                          fill={idx === 0 ? '#DC2626' : '#2563EB'}
+                          fill={idx === 0 ? '#EC4899' : '#22D3EE'}
                           opacity={dimmed ? 0.35 : 1}
                         />
                       );
@@ -599,7 +646,8 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   </Bar>
                   <Bar
                     dataKey="prevCost"
-                    fill="#94A3B8"
+                    fill="#6366F1"
+                    fillOpacity={0.68}
                     radius={[0, 4, 4, 0]}
                     barSize={8}
                     className="cursor-pointer"
@@ -618,16 +666,19 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
+      );
+    }
 
-        {/* Chart 4 */}
+    if (id === 'po_breakdown') {
+      return (
         <ChartCard
-          className="xl:col-span-6 min-w-0"
           title={lang === 'th' ? 'สัดส่วนยอดเงินตามเลขที่ PO' : 'Mỗi PO chiếm bao nhiêu?'}
           subtitle={
             lang === 'th'
               ? 'สรุปยอดตามรายการที่ระบุเลขที่ PO · คลิกแท่งกราฟเพื่อกรองทั้งแดชบอร์ด'
               : 'Tổng hợp theo từng hạng mục gắn số PO · Bấm cột để lọc toàn dashboard'
           }
+          rightSlot={cornerControls}
         >
           {topPoSlice.length === 0 ? (
             <EmptyChartBanner
@@ -648,12 +699,12 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   layout="vertical"
                   margin={{ top: 4, right: isMobile ? 10 : 20, left: 2, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.3)" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(129, 140, 248, 0.16)" horizontal={false} />
                   <XAxis
                     type="number"
                     tickCount={isMobile ? 4 : 5}
                     tickFormatter={(v) => formatCompactVND(Number(v), lang)}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#cbd5e1' }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -663,7 +714,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     width={isMobile ? 84 : 106}
                     tick={{
                       fontSize: isMobile ? 10 : 11,
-                      fill: '#0f172a',
+                      fill: '#eef2ff',
                       fontFamily: 'JetBrains Mono',
                       fontWeight: 600,
                     }}
@@ -671,7 +722,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     tickLine={false}
                   />
                   <Tooltip
-                    cursor={{ fill: 'rgba(13,148,136,0.07)' }}
+                    cursor={{ fill: 'rgba(99, 102, 241, 0.12)' }}
                     contentStyle={GLASS_TOOLTIP_STYLE}
                     formatter={(
                       value: unknown,
@@ -705,7 +756,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     {topPoSlice.map((entry) => (
                       <Cell
                         key={entry.poNumber}
-                        fill={entry.isMissing ? '#D97706' : '#0D9488'}
+                        fill={entry.isMissing ? '#F59E0B' : '#14B8A6'}
                         opacity={activePo && activePo !== entry.poNumber ? 0.35 : 1}
                       />
                     ))}
@@ -715,13 +766,12 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
-      </div>
+      );
+    }
 
-      {/* Row 3: 6-month Trend + Repair vs Replace */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* Chart 5: 6-Month Cost vs Monthly Budget */}
+    if (id === 'six_month_budget') {
+      return (
         <ChartCard
-          className="xl:col-span-6 min-w-0"
           title={
             lang === 'th'
               ? 'แนวโน้มค่าใช้จ่าย 6 เดือนเทียบกับงบประมาณ'
@@ -732,6 +782,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
               ? `แท่งกราฟ: จ่ายจริงรายเดือน (สีแดง = เกินงบ ${formatCompactVND(monthlyBudget, lang)}) · เส้นประ: งบรายเดือน · คลิกแท่งเพื่อเลือกเดือน`
               : `Cột: Thực chi tháng (đỏ = vượt ngân sách ${formatCompactVND(monthlyBudget, lang)}) · Nét đứt: Ngân sách tháng · Bấm cột chọn tháng`
           }
+          rightSlot={cornerControls}
         >
           {isSixMonthEmpty ? (
             <EmptyChartBanner
@@ -747,20 +798,20 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   data={sixMonthWithBudget}
                   margin={{ top: 8, right: isMobile ? 8 : 14, left: 0, bottom: 0 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.3)" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(129, 140, 248, 0.16)" vertical={false} />
                   <XAxis
                     dataKey="label"
                     interval={0}
                     angle={isMobile ? -25 : 0}
                     textAnchor={isMobile ? 'end' : 'middle'}
                     height={isMobile ? 42 : 30}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#334155', fontWeight: 600 }}
-                    axisLine={{ stroke: 'rgba(148,163,184,0.45)' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#cbd5e1', fontWeight: 600 }}
+                    axisLine={{ stroke: 'rgba(129, 140, 248, 0.26)' }}
                     tickLine={false}
                   />
                   <YAxis
                     tickFormatter={(v) => formatCompactVND(Number(v), lang)}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#94a3b8' }}
                     axisLine={false}
                     tickLine={false}
                     width={isMobile ? 48 : 66}
@@ -822,10 +873,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                         key={m.monthKey}
                         fill={
                           m.cost > monthlyBudget
-                            ? '#DC2626'
+                            ? '#EC4899'
                             : m.cost >= monthlyBudget * 0.85
-                            ? '#D97706'
-                            : '#2563EB'
+                            ? '#F59E0B'
+                            : '#22D3EE'
                         }
                       />
                     ))}
@@ -833,8 +884,8 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <Line
                     type="monotone"
                     dataKey="budget"
-                    stroke="#0D9488"
-                    strokeWidth={2}
+                    stroke="#FDE68A"
+                    strokeWidth={2.2}
                     strokeDasharray="6 4"
                     dot={false}
                   />
@@ -843,16 +894,19 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
+      );
+    }
 
-        {/* Chart 7: Sửa chữa hay thay thế? */}
+    if (id === 'repair_vs_replace') {
+      return (
         <ChartCard
-          className="xl:col-span-6 min-w-0"
           title={lang === 'th' ? 'ซ่อมแซมหรือเปลี่ยนอะไหล่?' : 'Sửa chữa hay thay thế?'}
           subtitle={
             lang === 'th'
               ? 'สัดส่วนค่าใช้จ่ายเปลี่ยนอะไหล่เทียบกับการซ่อมแซมแยกตามหมวดหมู่ · คลิกเพื่อกรอง'
               : 'Tỷ lệ chi phí Thay thế so với Sửa chữa theo từng nhóm hạng mục · Bấm để lọc'
           }
+          rightSlot={cornerControls}
         >
           {actionByCategory.length === 0 ? (
             <EmptyChartBanner
@@ -873,13 +927,13 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   layout="vertical"
                   margin={{ top: 4, right: isMobile ? 10 : 16, left: 2, bottom: 4 }}
                 >
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.3)" horizontal={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(129, 140, 248, 0.16)" horizontal={false} />
                   <XAxis
                     type="number"
                     domain={[0, 100]}
                     tickCount={isMobile ? 4 : 5}
                     tickFormatter={(v) => `${v}%`}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#475569' }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#cbd5e1' }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -888,7 +942,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                     dataKey="category"
                     width={isMobile ? 84 : 110}
                     tickFormatter={(v) => translateCategory(String(v), lang)}
-                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#0f172a', fontWeight: 500 }}
+                    tick={{ fontSize: isMobile ? 10 : 11, fill: '#eef2ff', fontWeight: 500 }}
                     axisLine={false}
                     tickLine={false}
                   />
@@ -920,7 +974,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <Bar
                     dataKey="replacePct"
                     stackId="a"
-                    fill="#2563EB"
+                    fill="#22D3EE"
                     barSize={16}
                     className="cursor-pointer"
                     onClick={(_entry, index) => {
@@ -935,7 +989,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                   <Bar
                     dataKey="repairPct"
                     stackId="a"
-                    fill="#0D9488"
+                    fill="#14B8A6"
                     radius={[0, 5, 5, 0]}
                     barSize={16}
                     className="cursor-pointer"
@@ -953,9 +1007,10 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             </div>
           )}
         </ChartCard>
-      </div>
+      );
+    }
 
-      {/* Row 4: Chart 6 — Hỏng gì nhiều nhất? */}
+    return (
       <ChartCard
         title={lang === 'th' ? 'รายการใดเสียหายบ่อยที่สุด?' : 'Hỏng gì nhiều nhất?'}
         subtitle={
@@ -963,6 +1018,7 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
             ? 'จัดอันดับรายการซ่อม/อะไหล่ที่เกิดซ้ำมากที่สุดตามจำนวนครั้งและค่าใช้จ่ายรวม · คลิกเพื่อกรองละเอียด'
             : 'Top hạng mục / phụ tùng phát sinh lặp lại nhiều nhất theo số lần & tổng chi phí · Bấm để lọc chi tiết'
         }
+        rightSlot={cornerControls}
       >
         {recurringItems.length === 0 ? (
           <EmptyChartBanner
@@ -1002,19 +1058,19 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
                       </span>
                     </div>
                     <div className="text-right shrink-0 font-mono tabular-nums">
-                      <span className="text-xs font-bold text-blue-700">
+                      <span className="text-xs font-bold text-sky-400">
                         {item.count} {t.charts.recurringTimesSuffix}
                       </span>
-                      <span className="text-slate-300 mx-1.5">/</span>
+                      <span className="text-slate-400 mx-1.5">/</span>
                       <span className="text-xs font-bold text-slate-950">
                         {formatCompactVND(item.totalCost, lang)}
                       </span>
                       <span className="text-[10.5px] text-slate-600 ml-1">({sharePct}%)</span>
                     </div>
                   </div>
-                  <div className="h-2 rounded-full bg-slate-900/8 border border-white/60 overflow-hidden shadow-inner">
+                  <div className="h-2 rounded-full bg-slate-900/20 border border-slate-700/40 overflow-hidden shadow-inner">
                     <div
-                      className="h-full rounded-full bg-linear-to-r from-blue-600 to-indigo-500 transition-all"
+                      className="h-full rounded-full bg-linear-to-r from-sky-500 to-indigo-500 transition-all"
                       style={{ width: `${pctWidth}%` }}
                     />
                   </div>
@@ -1024,6 +1080,39 @@ export const DashboardCharts: React.FC<DashboardChartsProps> = ({
           </div>
         )}
       </ChartCard>
+    );
+  };
+
+  return (
+    <section aria-label={lang === 'th' ? 'กราฟวิเคราะห์ข้อมูล' : 'Biểu đồ phân tích'}>
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        {chartOrder.map((id, idx) => {
+          const isDropTarget = dragOverId === id;
+          const cornerControls = (
+            <CornerMoveControls
+              axis="grid"
+              rowJump={2}
+              index={idx}
+              total={chartOrder.length}
+              onMoveDelta={(delta) => moveByDelta(id, delta)}
+              {...getDragHandlers(id)}
+            />
+          );
+          return (
+            <motion.div
+              key={id}
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {...getDropZoneProps(id)}
+              className={`${CHART_COL_SPAN[id]} min-w-0 rounded-2xl transition-shadow ${
+                isDropTarget ? 'ring-2 ring-sky-400/75' : ''
+              }`}
+            >
+              {renderChartBlock(id, cornerControls)}
+            </motion.div>
+          );
+        })}
+      </div>
     </section>
   );
 };

@@ -34,6 +34,7 @@ interface VehicleMaintenanceHistoryTableProps {
   onSelectPlateFilter?: (plate: string) => void;
   onOpenVehicle: (vehicleId: string, plate?: string) => void;
   onEditOrder?: (order: EnrichedOrder) => void;
+  cornerControls?: React.ReactNode;
 }
 
 interface HistoryItemRow {
@@ -53,6 +54,7 @@ export const VehicleMaintenanceHistoryTable: React.FC<VehicleMaintenanceHistoryT
   onSelectPlateFilter,
   onOpenVehicle,
   onEditOrder,
+  cornerControls,
 }) => {
   const { lang, t } = useLanguage();
   const [scope, setScope] = useState<'all_time' | 'period'>('all_time');
@@ -208,6 +210,7 @@ export const VehicleMaintenanceHistoryTable: React.FC<VehicleMaintenanceHistoryT
                 {lang === 'th' ? `เฉพาะช่วง: ${periodLabel}` : `Trong kỳ: ${periodLabel}`}
               </button>
             </div>
+            {cornerControls}
           </div>
         </div>
 
@@ -247,8 +250,8 @@ export const VehicleMaintenanceHistoryTable: React.FC<VehicleMaintenanceHistoryT
                     selected
                       ? 'bg-white/25 text-white'
                       : info.itemCount > 0
-                      ? 'bg-blue-500/12 text-blue-800'
-                      : 'bg-slate-200/70 text-slate-500'
+                      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/30'
+                      : 'bg-indigo-950/80 text-slate-300 border border-indigo-400/20'
                   }`}
                 >
                   {info.itemCount}
@@ -398,8 +401,8 @@ export const VehicleMaintenanceHistoryTable: React.FC<VehicleMaintenanceHistoryT
                       <span
                         className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
                           isReplace
-                            ? 'bg-amber-100 text-amber-900 border border-amber-300'
-                            : 'bg-blue-100 text-blue-900 border border-blue-300'
+                            ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
+                            : 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/45'
                         }`}
                       >
                         {isReplace ? (
@@ -527,8 +530,8 @@ export const VehicleMaintenanceHistoryTable: React.FC<VehicleMaintenanceHistoryT
                           <span
                             className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-extrabold ${
                               isReplace
-                                ? 'bg-amber-100/90 text-amber-900 border border-amber-300'
-                                : 'bg-blue-100/90 text-blue-900 border border-blue-300'
+                                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
+                                : 'bg-cyan-500/20 text-cyan-200 border border-cyan-400/45'
                             }`}
                           >
                             {isReplace ? (

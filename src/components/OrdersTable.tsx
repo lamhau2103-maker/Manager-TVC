@@ -40,6 +40,7 @@ interface OrdersTableProps {
   subtitle?: string;
   crossFilterChips?: CrossFilterChip[];
   onClearAllCrossFilters?: () => void;
+  cornerControls?: React.ReactNode;
 }
 
 export const OrdersTable: React.FC<OrdersTableProps> = ({
@@ -54,6 +55,7 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
   subtitle,
   crossFilterChips = [],
   onClearAllCrossFilters,
+  cornerControls,
 }) => {
   const { lang, t } = useLanguage();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -95,12 +97,15 @@ export const OrdersTable: React.FC<OrdersTableProps> = ({
             {resolvedSubtitle}
           </p>
         </div>
-        <div className="text-sm md:text-xs text-slate-700 tabular-nums shrink-0">
-          {t.filters.showingCount} <strong className="text-slate-950">{orders.length}</strong>{' '}
-          {t.kpi.ordersUnit} · {lang === 'th' ? 'รวม' : 'Tổng'}{' '}
-          <strong className="font-mono text-blue-700">
-            {formatVND(orders.reduce((s, o) => s + o.totalAmount, 0), lang)}
-          </strong>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="text-sm md:text-xs text-slate-700 tabular-nums shrink-0">
+            {t.filters.showingCount} <strong className="text-slate-950">{orders.length}</strong>{' '}
+            {t.kpi.ordersUnit} · {lang === 'th' ? 'รวม' : 'Tổng'}{' '}
+            <strong className="font-mono text-sky-400">
+              {formatVND(orders.reduce((s, o) => s + o.totalAmount, 0), lang)}
+            </strong>
+          </div>
+          {cornerControls}
         </div>
       </div>
 

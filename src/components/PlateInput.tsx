@@ -62,7 +62,7 @@ export const VietnamesePlateBadge: React.FC<{
   if (square) {
     return (
       <div
-        className={`inline-flex flex-col items-center justify-center rounded-md border-2 border-slate-900 bg-white text-slate-950 font-mono font-bold tracking-wider shadow-sm select-none relative ${
+        className={`vn-plate-badge inline-flex flex-col items-center justify-center rounded-md border-2 border-slate-900 bg-white text-slate-950 font-mono font-bold tracking-wider shadow-sm select-none relative ${
           size === 'lg' ? 'px-4 py-1.5 min-w-[126px]' : 'px-2.5 py-1 min-w-[92px]'
         }`}
       >
@@ -80,7 +80,7 @@ export const VietnamesePlateBadge: React.FC<{
 
   return (
     <div
-      className={`inline-flex items-center justify-center rounded-md border-[1.5px] border-slate-900 bg-white text-slate-950 font-mono font-bold tracking-wider shadow-xs select-none relative ${
+      className={`vn-plate-badge inline-flex items-center justify-center rounded-md border-[1.5px] border-slate-900 bg-white text-slate-950 font-mono font-bold tracking-wider shadow-xs select-none relative ${
         size === 'lg'
           ? 'px-4 py-1.5 text-lg'
           : size === 'sm'

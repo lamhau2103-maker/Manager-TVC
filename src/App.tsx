@@ -79,6 +79,11 @@ import { GlobalSearchModal } from './components/GlobalSearchModal';
 import { VehicleQuickDrawer } from './components/VehicleQuickDrawer';
 import { DisplayCustomizePopover } from './components/DisplayCustomizePopover';
 import { DashboardSkeleton } from './components/DashboardSkeleton';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './components/ReorderableLayout';
 
 function createDefaultFilters(): GlobalFilters {
   const currentYM = getCurrentYearMonth();
@@ -180,6 +185,23 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
   const [filters, setFilters] = useState<GlobalFilters>(() => createDefaultFilters());
   const [liveDateKey, setLiveDateKey] = useState<string>(() => getLocalISODate());
+
+  const dashboardBlockDnd = useDragDropReorder<DashboardBlockId>((sourceId, targetId) => {
+    store.reorderDashboardBlocks(sourceId, targetId);
+  });
+
+  const {
+    order: ordersTabOrder,
+    moveByDelta: moveOrdersTabBlock,
+    moveToTarget: moveOrdersTabTarget,
+  } = usePersistedOrder<'comparison' | 'history' | 'ledger'>('orders_tab_blocks_v1', [
+    'comparison',
+    'history',
+    'ledger',
+  ]);
+  const ordersTabDnd = useDragDropReorder<'comparison' | 'history' | 'ledger'>(
+    moveOrdersTabTarget
+  );
 
   useEffect(() => {
     const refreshClock = () => {
@@ -798,7 +820,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
     currentFiltered.orders.length === 0;
 
   return (
-    <div className="min-h-dvh flex bg-transparent text-slate-900 relative overflow-x-clip w-full">
+    <div className="dark-glass-shell min-h-dvh flex bg-transparent text-slate-100 relative overflow-x-clip w-full">
       {/* Atmospheric Optical Refraction Layer + Pointer Light Field */}
       <div className="glass-backdrop no-print" aria-hidden="true">
         <div className="glass-orb glass-orb-sapphire" />
@@ -816,7 +838,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         <div className="h-full py-4 px-2.5 flex flex-col items-center justify-between overflow-y-auto">
           <div className="flex flex-col items-center gap-3 w-full">
             <div
-              className="w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-lg shadow-blue-950/40 ring-1 ring-white/40 shrink-0 overflow-hidden"
+              className="no-dark-remap w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-lg shadow-emerald-950/50 ring-1 ring-emerald-400/40 shrink-0 overflow-hidden"
               title="THAI VIET CORPORATION"
             >
               <img
@@ -910,7 +932,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
           <div className="space-y-6">
             {/* Brand Emblem & System Title */}
             <div className="px-1 pt-1 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-lg shadow-blue-950/40 ring-1 ring-white/40 shrink-0 overflow-hidden">
+              <div className="no-dark-remap w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-lg shadow-emerald-950/50 ring-1 ring-emerald-400/40 shrink-0 overflow-hidden">
                 <img
                   src={COMPANY_LOGO_SRC}
                   alt="THAI VIET CORPORATION"
@@ -1075,7 +1097,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               <div className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-md shrink-0 overflow-hidden">
+                    <div className="no-dark-remap w-10 h-10 rounded-xl bg-white/95 p-1.5 flex items-center justify-center shadow-md ring-1 ring-emerald-400/35 shrink-0 overflow-hidden">
                       <img
                         src={COMPANY_LOGO_SRC}
                         alt="THAI VIET CORPORATION"
@@ -1231,7 +1253,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <div className="w-9 h-9 rounded-xl bg-white/90 border border-white p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
+              <div className="no-dark-remap w-9 h-9 rounded-xl bg-white/95 border border-emerald-400/40 p-1 flex items-center justify-center shadow-xs shrink-0 overflow-hidden">
                 <img
                   src={COMPANY_LOGO_SRC}
                   alt="THAI VIET CORPORATION"
@@ -1515,9 +1537,9 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
         <main className="flex-1 px-3 sm:px-5 md:px-6 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] md:pb-10 pt-4 space-y-4 w-full max-w-[1560px] mx-auto min-w-0">
           {/* Demo Mode Active Banner */}
           {demoMode && (
-            <div className="glass-panel rounded-2xl border-indigo-300/80! bg-linear-to-r! from-indigo-50/85! via-white/75! to-blue-50/75! px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
-              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-950">
-                <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+            <div className="glass-panel rounded-2xl border-indigo-400/55! bg-linear-to-r! from-indigo-500/22! via-indigo-950/65! to-cyan-500/16! px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 no-print">
+              <div className="flex items-center gap-2 text-xs font-semibold text-indigo-100">
+                <Sparkles className="w-4 h-4 text-cyan-300 shrink-0" />
                 <span>
                   <strong>{t.banners.demoModeActiveTitle}</strong> — {t.banners.demoModeActiveDesc}
                 </span>
@@ -1612,244 +1634,345 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                     <DashboardSkeleton />
                   ) : (
                     /* Dynamic Overview Blocks (ordered by store.dashboardBlockOrder, cleanly hidden if toggled off) */
-                    store.dashboardBlockOrder.map((blockId) => {
-                      if (isBlockHidden(blockId)) return null;
-
-                      let content: React.ReactNode = null;
-
-                      if (blockId === 'kpi_summary') {
-                        content = (
-                          <KpiSummaryRow
-                            currentMetrics={currentMetrics}
-                            prevMetrics={prevMetrics}
-                            vehicles={activeDataset.vehicles}
-                            periodLabel={currentRange.label}
-                            prevLabel={prevRange.label}
-                            liveTodayISO={liveDateKey}
-                            isLoading={false}
-                            onFilterByMissingPo={() => updateFilters({ poNumber: '__MISSING__' })}
-                            onOpenVehiclesTab={() => navigateToPage('registration')}
-                          />
-                        );
-                      } else if (blockId === 'fuel_overview') {
-                        content = (
-                          <FuelConsumptionSection
-                            vehicles={activeDataset.vehicles}
-                            selectedMonth={filters.selectedMonth || currentYearMonth}
-                            filters={{
-                              plateKey: filters.plateKey,
-                              vehicleType: filters.vehicleType,
-                              department: filters.department,
-                            }}
-                            mode="overview"
-                            demoMode={demoMode}
-                            onChangeMonth={(nextMonth) => {
-                              const range = getMonthDateRange(nextMonth);
-                              updateFilters({
-                                periodPreset: 'month',
-                                selectedMonth: nextMonth,
-                                customStartDate: range.start,
-                                customEndDate: range.end,
-                              });
-                            }}
-                            onOpenFuelEntryTab={() => navigateToPage('fuel')}
-                            onSaveFuelRecord={store.saveFuelMonthlyRecord}
-                            onOpenVehicle={openVehicleProfile}
-                            onNotify={showToast}
-                          />
-                        );
-                      } else if (blockId === 'charts') {
-                        content = (
-                          <DashboardCharts
-                            dailyData={dailyData}
-                            categoryData={categoryData}
-                            topVehicles={topVehicles}
-                            poData={poData}
-                            sixMonthSeries={sixMonthSeries}
-                            recurringItems={recurringItems}
-                            actionByCategory={actionByCategory}
-                            totalCategoryCost={currentMetrics.totalCost}
-                            monthlyBudget={store.monthlyBudget}
-                            periodLabel={currentRange.label}
-                            prevLabel={prevRange.label}
-                            activeCategory={filters.category}
-                            activePo={filters.poNumber}
-                            activePlateKey={filters.plateKey}
-                            canCreateOrder={!demoMode}
-                            onCreateOrder={!demoMode ? () => openNewOrder() : undefined}
-                            onEnableDemoMode={
-                              !demoMode
-                                ? () => {
-                                    setDemoMode(true);
-                                    showToast(t.toasts.demoEnabled);
-                                  }
-                                : undefined
-                            }
-                            onFilterChange={updateFilters}
-                            onOpenVehicle={openVehicleProfile}
-                          />
-                        );
-                      }
-
-                      if (!content) return null;
-
-                      return (
-                        <motion.div
-                          key={blockId}
-                          layout="position"
-                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-                        >
-                          {content}
-                        </motion.div>
+                    (() => {
+                      const visibleDashboardBlocks = store.dashboardBlockOrder.filter(
+                        (id) => !isBlockHidden(id)
                       );
-                    })
+                      const moveVisibleDashboardBlock = (
+                        blockId: DashboardBlockId,
+                        delta: number
+                      ) => {
+                        const visIdx = visibleDashboardBlocks.indexOf(blockId);
+                        const targetId = visibleDashboardBlocks[visIdx + delta];
+                        if (targetId) {
+                          store.reorderDashboardBlocks(blockId, targetId);
+                        } else {
+                          store.moveDashboardBlock(blockId, delta < 0 ? 'up' : 'down');
+                        }
+                      };
+
+                      return visibleDashboardBlocks.map((blockId, visIdx) => {
+                        const cornerControls = (
+                          <CornerMoveControls
+                            axis="vertical"
+                            index={visIdx}
+                            total={visibleDashboardBlocks.length}
+                            onMoveDelta={(delta) => moveVisibleDashboardBlock(blockId, delta)}
+                            {...dashboardBlockDnd.getDragHandlers(blockId)}
+                          />
+                        );
+                        const isDrop = dashboardBlockDnd.dragOverId === blockId;
+                        let content: React.ReactNode = null;
+
+                        if (blockId === 'kpi_summary') {
+                          content = (
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 px-1">
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                  {lang === 'th' ? 'ตัวชี้วัดหลัก (KPI)' : 'Chỉ số tổng quan (KPI)'}
+                                </span>
+                                {cornerControls}
+                              </div>
+                              <KpiSummaryRow
+                                currentMetrics={currentMetrics}
+                                prevMetrics={prevMetrics}
+                                vehicles={activeDataset.vehicles}
+                                periodLabel={currentRange.label}
+                                prevLabel={prevRange.label}
+                                liveTodayISO={liveDateKey}
+                                isLoading={false}
+                                onFilterByMissingPo={() => updateFilters({ poNumber: '__MISSING__' })}
+                                onOpenVehiclesTab={() => navigateToPage('registration')}
+                              />
+                            </div>
+                          );
+                        } else if (blockId === 'fuel_overview') {
+                          content = (
+                            <FuelConsumptionSection
+                              vehicles={activeDataset.vehicles}
+                              selectedMonth={filters.selectedMonth || currentYearMonth}
+                              filters={{
+                                plateKey: filters.plateKey,
+                                vehicleType: filters.vehicleType,
+                                department: filters.department,
+                              }}
+                              mode="overview"
+                              demoMode={demoMode}
+                              onChangeMonth={(nextMonth) => {
+                                const range = getMonthDateRange(nextMonth);
+                                updateFilters({
+                                  periodPreset: 'month',
+                                  selectedMonth: nextMonth,
+                                  customStartDate: range.start,
+                                  customEndDate: range.end,
+                                });
+                              }}
+                              onOpenFuelEntryTab={() => navigateToPage('fuel')}
+                              onSaveFuelRecord={store.saveFuelMonthlyRecord}
+                              onOpenVehicle={openVehicleProfile}
+                              onNotify={showToast}
+                              cornerControls={cornerControls}
+                            />
+                          );
+                        } else if (blockId === 'charts') {
+                          content = (
+                            <div className="space-y-2">
+                              <div className="flex items-center justify-between gap-2 px-1">
+                                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                                  {lang === 'th' ? 'กราฟวิเคราะห์ข้อมูล' : 'Phân tích biểu đồ'}
+                                </span>
+                                {cornerControls}
+                              </div>
+                              <DashboardCharts
+                                dailyData={dailyData}
+                                categoryData={categoryData}
+                                topVehicles={topVehicles}
+                                poData={poData}
+                                sixMonthSeries={sixMonthSeries}
+                                recurringItems={recurringItems}
+                                actionByCategory={actionByCategory}
+                                totalCategoryCost={currentMetrics.totalCost}
+                                monthlyBudget={store.monthlyBudget}
+                                periodLabel={currentRange.label}
+                                prevLabel={prevRange.label}
+                                activeCategory={filters.category}
+                                activePo={filters.poNumber}
+                                activePlateKey={filters.plateKey}
+                                canCreateOrder={!demoMode}
+                                onCreateOrder={!demoMode ? () => openNewOrder() : undefined}
+                                onEnableDemoMode={
+                                  !demoMode
+                                    ? () => {
+                                        setDemoMode(true);
+                                        showToast(t.toasts.demoEnabled);
+                                      }
+                                    : undefined
+                                }
+                                onFilterChange={updateFilters}
+                                onOpenVehicle={openVehicleProfile}
+                              />
+                            </div>
+                          );
+                        }
+
+                        if (!content) return null;
+
+                        return (
+                          <motion.div
+                            key={blockId}
+                            layout="position"
+                            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                            {...dashboardBlockDnd.getDropZoneProps(blockId)}
+                            className={`rounded-2xl transition-shadow ${
+                              isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                            }`}
+                          >
+                            {content}
+                          </motion.div>
+                        );
+                      });
+                    })()
                   )}
                 </>
               )}
 
               {activePage === 'orders' && (
                 <div className="space-y-4">
-                  {/* Moved from Overview: Monthly Maintenance Status per Vehicle */}
-                  <ComparisonOverview
-                    title={monthlyStatusTitle}
-                    periodLabel={formatMonthLabel(currentYearMonth, lang)}
-                    prevLabel={formatMonthLabel(prevCalendarMonth, lang)}
-                    vehicleStatuses={vehicleStatuses}
-                    liveTodayISO={liveDateKey}
-                    activePlateKey={filters.plateKey}
-                    onOpenVehicle={openVehicleProfile}
-                    onOpenVehicleDrawer={(v) => setDrawerVehicleId(v.id)}
-                    onToggleCrossFilterPlate={handleToggleCrossFilterPlate}
-                    canCreateOrder={!demoMode}
-                    onOpenNewOrderForVehicle={
-                      !demoMode ? (vid) => openNewOrder(vid) : undefined
-                    }
-                  />
+                  {ordersTabOrder.map((blockId, idx) => {
+                    const cornerControls = (
+                      <CornerMoveControls
+                        axis="vertical"
+                        index={idx}
+                        total={ordersTabOrder.length}
+                        onMoveDelta={(delta) => moveOrdersTabBlock(blockId, delta)}
+                        {...ordersTabDnd.getDragHandlers(blockId)}
+                      />
+                    );
+                    const isDrop = ordersTabDnd.dragOverId === blockId;
 
-                  {/* New Visual Per-Vehicle Repair & Replacement History Table */}
-                  <VehicleMaintenanceHistoryTable
-                    vehicles={activeDataset.vehicles}
-                    allOrders={
-                      filterEnrichedOrders(
-                        activeDataset.vehicles,
-                        activeDataset.orders,
-                        activeDataset.items,
-                        { ...filters, plateKey: '' },
-                        undefined,
-                        true
-                      ).orders
-                    }
-                    periodOrders={
-                      filterEnrichedOrders(
-                        activeDataset.vehicles,
-                        activeDataset.orders,
-                        activeDataset.items,
-                        { ...filters, plateKey: '' },
-                        currentRange,
-                        false
-                      ).orders
-                    }
-                    periodLabel={currentRange.label}
-                    activePlateKey={filters.plateKey}
-                    canModifyOrders={isAdmin && !demoMode}
-                    onSelectPlateFilter={(plate) => updateFilters({ plateKey: plate })}
-                    onOpenVehicle={openVehicleProfile}
-                    onEditOrder={openEditOrder}
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 no-print">
-                    <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl glass-segment">
-                      <button
-                        type="button"
-                        onClick={() => updateFilters({ poNumber: '', serviceType: '' })}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
-                          !filters.poNumber && !filters.serviceType
-                            ? 'tab-3d-active'
-                            : 'tab-3d'
-                        }`}
-                      >
-                        {t.filters.all} ({currentFiltered.orders.length})
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateFilters({
-                            poNumber: filters.poNumber === '__MISSING__' ? '' : '__MISSING__',
-                          })
-                        }
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
-                          filters.poNumber === '__MISSING__'
-                            ? 'tab-3d-active-amber'
-                            : 'tab-3d text-amber-900!'
-                        }`}
-                      >
-                        {t.filters.missingPoOption}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateFilters({
-                            serviceType:
-                              filters.serviceType === 'Sửa chữa đột xuất'
-                                ? ''
-                                : 'Sửa chữa đột xuất',
-                          })
-                        }
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
-                          filters.serviceType === 'Sửa chữa đột xuất'
-                            ? 'tab-3d-active'
-                            : 'tab-3d'
-                        }`}
-                      >
-                        {translateServiceType('Sửa chữa đột xuất', lang)}
-                      </button>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {!demoMode && (
-                        <button
-                          type="button"
-                          onClick={() => openNewOrder()}
-                          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl glass-button-primary text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 touch-press"
+                    if (blockId === 'comparison') {
+                      return (
+                        <motion.div
+                          key={blockId}
+                          layout="position"
+                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                          {...ordersTabDnd.getDropZoneProps(blockId)}
+                          className={`rounded-2xl transition-shadow ${
+                            isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                          }`}
                         >
-                          <Plus className="w-4 h-4 shrink-0" />
-                          {t.header.addOrderShort}
-                        </button>
-                      )}
-                      {isAdmin && (
-                        <button
-                          type="button"
-                          onClick={() => setImportModalOpen(true)}
-                          className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl glass-tile text-xs font-semibold text-blue-800 touch-press"
-                        >
-                          <Upload className="w-3.5 h-3.5" />
-                          {t.header.importExcel} / CSV
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <OrdersTable
-                    orders={currentFiltered.orders}
-                    canModifyOrders={isAdmin && !demoMode}
-                    title={`${t.nav.orders} — ${currentRange.label}`}
-                    subtitle={
-                      lang === 'th'
-                        ? 'คลิกที่แถวใดก็ได้เพื่อดูรายการซ่อม อะไหล่ และเลขที่ PO'
-                        : 'Bấm vào bất kỳ dòng nào để xem danh sách hạng mục, phụ tùng và số PO'
+                          <ComparisonOverview
+                            title={monthlyStatusTitle}
+                            periodLabel={formatMonthLabel(currentYearMonth, lang)}
+                            prevLabel={formatMonthLabel(prevCalendarMonth, lang)}
+                            vehicleStatuses={vehicleStatuses}
+                            liveTodayISO={liveDateKey}
+                            activePlateKey={filters.plateKey}
+                            onOpenVehicle={openVehicleProfile}
+                            onOpenVehicleDrawer={(v) => setDrawerVehicleId(v.id)}
+                            onToggleCrossFilterPlate={handleToggleCrossFilterPlate}
+                            canCreateOrder={!demoMode}
+                            onOpenNewOrderForVehicle={
+                              !demoMode ? (vid) => openNewOrder(vid) : undefined
+                            }
+                            cornerControls={cornerControls}
+                          />
+                        </motion.div>
+                      );
                     }
-                    onOpenVehicle={openVehicleProfile}
-                    onEditOrder={openEditOrder}
-                    onDeleteOrder={(id) => {
-                      if (!isAdmin || demoMode) return;
-                      store.deleteOrder(id);
-                      showToast(t.toasts.orderDeleted);
-                    }}
-                    onFilterByPo={(po) => updateFilters({ poNumber: po })}
-                    onAddNew={!demoMode ? () => openNewOrder() : undefined}
-                    crossFilterChips={crossFilterChips}
-                    onClearAllCrossFilters={resetAllFilters}
-                  />
+
+                    if (blockId === 'history') {
+                      return (
+                        <motion.div
+                          key={blockId}
+                          layout="position"
+                          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                          {...ordersTabDnd.getDropZoneProps(blockId)}
+                          className={`rounded-2xl transition-shadow ${
+                            isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                          }`}
+                        >
+                          <VehicleMaintenanceHistoryTable
+                            vehicles={activeDataset.vehicles}
+                            allOrders={
+                              filterEnrichedOrders(
+                                activeDataset.vehicles,
+                                activeDataset.orders,
+                                activeDataset.items,
+                                { ...filters, plateKey: '' },
+                                undefined,
+                                true
+                              ).orders
+                            }
+                            periodOrders={
+                              filterEnrichedOrders(
+                                activeDataset.vehicles,
+                                activeDataset.orders,
+                                activeDataset.items,
+                                { ...filters, plateKey: '' },
+                                currentRange,
+                                false
+                              ).orders
+                            }
+                            periodLabel={currentRange.label}
+                            activePlateKey={filters.plateKey}
+                            canModifyOrders={isAdmin && !demoMode}
+                            onSelectPlateFilter={(plate) => updateFilters({ plateKey: plate })}
+                            onOpenVehicle={openVehicleProfile}
+                            onEditOrder={openEditOrder}
+                            cornerControls={cornerControls}
+                          />
+                        </motion.div>
+                      );
+                    }
+
+                    return (
+                      <motion.div
+                        key={blockId}
+                        layout="position"
+                        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                        {...ordersTabDnd.getDropZoneProps(blockId)}
+                        className={`space-y-4 rounded-2xl transition-shadow ${
+                          isDrop ? 'ring-2 ring-cyan-400/75' : ''
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 no-print">
+                          <div className="inline-flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl glass-segment">
+                            <button
+                              type="button"
+                              onClick={() => updateFilters({ poNumber: '', serviceType: '' })}
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
+                                !filters.poNumber && !filters.serviceType
+                                  ? 'tab-3d-active'
+                                  : 'tab-3d'
+                              }`}
+                            >
+                              {t.filters.all} ({currentFiltered.orders.length})
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateFilters({
+                                  poNumber: filters.poNumber === '__MISSING__' ? '' : '__MISSING__',
+                                })
+                              }
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
+                                filters.poNumber === '__MISSING__'
+                                  ? 'tab-3d-active-amber'
+                                  : 'tab-3d text-amber-900!'
+                              }`}
+                            >
+                              {t.filters.missingPoOption}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateFilters({
+                                  serviceType:
+                                    filters.serviceType === 'Sửa chữa đột xuất'
+                                      ? ''
+                                      : 'Sửa chữa đột xuất',
+                                })
+                              }
+                              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold ${
+                                filters.serviceType === 'Sửa chữa đột xuất'
+                                  ? 'tab-3d-active'
+                                  : 'tab-3d'
+                              }`}
+                            >
+                              {translateServiceType('Sửa chữa đột xuất', lang)}
+                            </button>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!demoMode && (
+                              <button
+                                type="button"
+                                onClick={() => openNewOrder()}
+                                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl glass-button-primary text-white text-xs font-bold transition-all whitespace-nowrap shrink-0 touch-press"
+                              >
+                                <Plus className="w-4 h-4 shrink-0" />
+                                {t.header.addOrderShort}
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => setImportModalOpen(true)}
+                                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl glass-tile text-xs font-semibold text-blue-800 touch-press"
+                              >
+                                <Upload className="w-3.5 h-3.5" />
+                                {t.header.importExcel} / CSV
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <OrdersTable
+                          orders={currentFiltered.orders}
+                          canModifyOrders={isAdmin && !demoMode}
+                          title={`${t.nav.orders} — ${currentRange.label}`}
+                          subtitle={
+                            lang === 'th'
+                              ? 'คลิกที่แถวใดก็ได้เพื่อดูรายการซ่อม อะไหล่ และเลขที่ PO'
+                              : 'Bấm vào bất kỳ dòng nào để xem danh sách hạng mục, phụ tùng và số PO'
+                          }
+                          onOpenVehicle={openVehicleProfile}
+                          onEditOrder={openEditOrder}
+                          onDeleteOrder={(id) => {
+                            if (!isAdmin || demoMode) return;
+                            store.deleteOrder(id);
+                            showToast(t.toasts.orderDeleted);
+                          }}
+                          onFilterByPo={(po) => updateFilters({ poNumber: po })}
+                          onAddNew={!demoMode ? () => openNewOrder() : undefined}
+                          crossFilterChips={crossFilterChips}
+                          onClearAllCrossFilters={resetAllFilters}
+                          cornerControls={cornerControls}
+                        />
+                      </motion.div>
+                    );
+                  })}
                 </div>
               )}
 

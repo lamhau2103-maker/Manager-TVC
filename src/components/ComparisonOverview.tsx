@@ -38,6 +38,7 @@ interface ComparisonOverviewProps {
   onToggleCrossFilterPlate?: (vehicle: Vehicle) => void;
   onOpenNewOrderForVehicle?: (vehicleId: string) => void;
   canCreateOrder?: boolean;
+  cornerControls?: React.ReactNode;
 }
 
 export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
@@ -52,6 +53,7 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
   onToggleCrossFilterPlate,
   onOpenNewOrderForVehicle,
   canCreateOrder = false,
+  cornerControls,
 }) => {
   const { lang, t } = useLanguage();
   const sectionTitle = title || getCurrentMonthStatusTitle(new Date(), lang);
@@ -145,6 +147,7 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
               ))}
             </div>
           </div>
+          {cornerControls}
         </div>
       </div>
 
@@ -200,11 +203,11 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                 }}
                 className={`glass-tile rounded-xl p-3.5 flex flex-col justify-between gap-2.5 min-w-0 cursor-pointer group hover:-translate-y-0.5 ${
                   isCrossFiltered
-                    ? 'bg-linear-to-br! from-blue-50/90! to-indigo-50/75! border-blue-400! ring-2 ring-blue-500/35'
+                    ? 'bg-linear-to-br! from-cyan-500/20! via-indigo-950/65! to-indigo-500/18! border-cyan-400/75! ring-2 ring-cyan-400/35'
                     : row.servicedInPeriod
-                    ? 'border-emerald-300/80! bg-linear-to-br! from-emerald-50/65! via-white/75! to-teal-50/55!'
+                    ? 'border-emerald-400/45! bg-linear-to-br! from-emerald-500/16! via-indigo-950/60! to-teal-500/10!'
                     : isOverdue
-                    ? 'border-red-300/85! bg-linear-to-br! from-red-50/70! via-white/75! to-rose-50/60!'
+                    ? 'border-rose-400/50! bg-linear-to-br! from-rose-500/18! via-indigo-950/60! to-pink-500/10!'
                     : ''
                 }`}
               >
@@ -363,8 +366,8 @@ export const ComparisonOverview: React.FC<ComparisonOverviewProps> = ({
                       }}
                       className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
                         isCrossFiltered
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : 'bg-white/65 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border-white/90'
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-400 shadow-xs'
+                          : 'bg-indigo-950/65 hover:bg-cyan-500/18 text-slate-200 hover:text-cyan-200 border-indigo-400/25'
                       }`}
                     >
                       <Filter className="w-3 h-3 shrink-0" />

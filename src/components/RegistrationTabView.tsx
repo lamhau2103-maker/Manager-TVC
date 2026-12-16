@@ -9,6 +9,7 @@ import {
   Truck,
   X,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import { AlertItem } from '../utils/analytics';
 import { GlobalFilters, Vehicle } from '../types';
 import { daysBetween, formatDateVN, getLocalISODate } from '../utils/format';
@@ -20,6 +21,11 @@ import {
   translateVehicleStatus,
   translateVehicleType,
 } from '../i18n/translations';
+import {
+  CornerMoveControls,
+  useDragDropReorder,
+  usePersistedOrder,
+} from './ReorderableLayout';
 
 interface RegistrationTabViewProps {
   alerts: AlertItem[];
@@ -51,6 +57,12 @@ export const RegistrationTabView: React.FC<RegistrationTabViewProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [editingVehicleId, setEditingVehicleId] = useState<string | null>(null);
   const [draftRegDate, setDraftRegDate] = useState('');
+  const { order: blockOrder, moveByDelta, moveToTarget } = usePersistedOrder<
+    'priority_alerts' | 'registration_schedule'
+  >('registration_blocks_v1', ['priority_alerts', 'registration_schedule']);
+  const { dragOverId, getDragHandlers, getDropZoneProps } = useDragDropReorder<
+    'priority_alerts' | 'registration_schedule'
+  >(moveToTarget);
 
   const rows = useMemo(() => {
     return vehicles
@@ -120,64 +132,103 @@ export const RegistrationTabView: React.FC<RegistrationTabViewProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Moved from Overview: Priority Registration Alerts Panel */}
-      <PriorityAlertsPanel
-        alerts={alerts}
-        onOpenVehicle={onOpenVehicle}
-        onApplyFilter={onApplyFilter}
-        onOpenNewOrderForVehicle={onOpenNewOrderForVehicle}
-      />
+      {blockOrder.map((blockId, idx) => {
+        const cornerControls = (
+          <CornerMoveControls
+            axis="vertical"
+            index={idx}
+            total={blockOrder.length}
+            onMoveDelta={(delta) => moveByDelta(blockId, delta)}
+            {...getDragHandlers(blockId)}
+          />
+        );
+        const isDropTarget = dragOverId === blockId;
 
-      {/* Full Fleet Registration Schedule Overview */}
-      <section
-        aria-label={t.nav.registration}
-        className="glass-panel rounded-2xl overflow-hidden"
-      >
-        <div className="px-4 sm:px-5 py-4 border-b border-white/75 bg-white/35 space-y-3.5">
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center shrink-0">
-                <CalendarCheck2 className="w-4.5 h-4.5" />
-              </div>
-              <div className="min-w-0">
-                <h2 className="fluid-section-title font-extrabold text-slate-950">
-                  {lang === 'th'
-                    ? 'ตารางติดตามวันครบกำหนดตรวจสภาพรถทั้งกองรถ'
-                    : 'LỊCH THEO DÕI ĐĂNG KIỂM TOÀN ĐỘI XE'}
-                </h2>
-                <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                  {lang === 'th'
-                    ? 'จัดลำดับจากรถที่เกินกำหนดหรือใกล้ครบกำหนดตรวจสภาพ (≤ 30 วัน) ก่อน เพื่อวางแผนต่ออายุได้ทันเวลา'
-                    : 'Sắp xếp tự động theo mức độ khẩn cấp giúp theo dõi và cập nhật ngày hạn đăng kiểm từng xe nhanh chóng'}
-                </p>
-              </div>
-            </div>
-
-            <div className="relative flex items-center w-full lg:w-64">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder={
-                  lang === 'th'
-                    ? 'ค้นหาทะเบียนรถ, คนขับ, แผนก...'
-                    : 'Tìm biển số, tài xế, bộ phận...'
-                }
-                className="glass-input w-full h-9 pl-8 pr-7 rounded-xl text-xs text-slate-900 placeholder:text-slate-400"
+        if (blockId === 'priority_alerts') {
+          return (
+            <motion.div
+              key={blockId}
+              layout="position"
+              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+              {...getDropZoneProps(blockId)}
+              className={`rounded-2xl transition-shadow ${
+                isDropTarget ? 'ring-2 ring-sky-400/75' : ''
+              }`}
+            >
+              <PriorityAlertsPanel
+                alerts={alerts}
+                onOpenVehicle={onOpenVehicle}
+                onApplyFilter={onApplyFilter}
+                onOpenNewOrderForVehicle={onOpenNewOrderForVehicle}
+                headerAction={cornerControls}
               />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  aria-label={t.filters.clearSearchAria}
-                  className="absolute right-2 text-slate-400 hover:text-slate-700"
-                >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
+            </motion.div>
+          );
+        }
+
+        return (
+          <motion.div
+            key={blockId}
+            layout="position"
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            {...getDropZoneProps(blockId)}
+            className={`rounded-2xl transition-shadow ${
+              isDropTarget ? 'ring-2 ring-sky-400/75' : ''
+            }`}
+          >
+            {/* Full Fleet Registration Schedule Overview */}
+            <section
+              aria-label={t.nav.registration}
+              className="glass-panel rounded-2xl overflow-hidden"
+            >
+              <div className="px-4 sm:px-5 py-4 border-b border-white/75 bg-white/35 space-y-3.5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-linear-to-br from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-500/20 flex items-center justify-center shrink-0">
+                      <CalendarCheck2 className="w-4.5 h-4.5" />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="fluid-section-title font-extrabold text-slate-950">
+                        {lang === 'th'
+                          ? 'ตารางติดตามวันครบกำหนดตรวจสภาพรถทั้งกองรถ'
+                          : 'LỊCH THEO DÕI ĐĂNG KIỂM TOÀN ĐỘI XE'}
+                      </h2>
+                      <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
+                        {lang === 'th'
+                          ? 'จัดลำดับจากรถที่เกินกำหนดหรือใกล้ครบกำหนดตรวจสภาพ (≤ 30 วัน) ก่อน เพื่อวางแผนต่ออายุได้ทันเวลา'
+                          : 'Sắp xếp tự động theo mức độ khẩn cấp giúp theo dõi và cập nhật ngày hạn đăng kiểm từng xe nhanh chóng'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full lg:w-auto shrink-0">
+                    <div className="relative flex items-center flex-1 lg:w-64">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+                      <input
+                        type="text"
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        placeholder={
+                          lang === 'th'
+                            ? 'ค้นหาทะเบียนรถ, คนขับ, แผนก...'
+                            : 'Tìm biển số, tài xế, bộ phận...'
+                        }
+                        className="glass-input w-full h-9 pl-8 pr-7 rounded-xl text-xs text-slate-900 placeholder:text-slate-400"
+                      />
+                      {searchTerm && (
+                        <button
+                          type="button"
+                          onClick={() => setSearchTerm('')}
+                          aria-label={t.filters.clearSearchAria}
+                          className="absolute right-2 text-slate-400 hover:text-slate-700"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                    {cornerControls}
+                  </div>
+                </div>
 
           {/* 4 Summary Tiles + Filter Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -469,7 +520,10 @@ export const RegistrationTabView: React.FC<RegistrationTabViewProps> = ({
             </div>
           </>
         )}
-      </section>
+            </section>
+          </motion.div>
+        );
+      })}
     </div>
   );
 };
