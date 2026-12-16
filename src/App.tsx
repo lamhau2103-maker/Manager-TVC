@@ -1262,7 +1262,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
               </div>
               <div className="min-w-0 flex-1">
                 <h1 className="text-sm sm:text-base font-extrabold tracking-tight text-slate-950 leading-tight truncate">
-                  {activePage === 'dashboard' && (lang === 'th' ? 'กราฟสรุปภาพรวม' : 'BIỂU ĐỒ TỔNG QUAN')}
+                  {activePage === 'dashboard' && (lang === 'th' ? 'กราฟสรุปภาพรวม' : 'Dashboard')}
                   {activePage === 'orders' && t.nav.orders}
                   {activePage === 'registration' && t.nav.registration}
                   {activePage === 'fuel' && t.nav.fuel}
@@ -1445,7 +1445,7 @@ function DashboardApp({ onLogout }: { onLogout: () => Promise<void> }) {
                 {activePage === 'dashboard' &&
                   (lang === 'th'
                     ? 'กราฟสรุปภาพรวม'
-                    : 'BIỂU ĐỒ TỔNG QUAN')}
+                    : 'Dashboard')}
                 {activePage === 'orders' && t.nav.orders}
                 {activePage === 'registration' && t.nav.registration}
                 {activePage === 'fuel' && t.nav.fuel}

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, GripVertical } from 'lucide-react';
+import { GripVertical } from 'lucide-react';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const STORAGE_PREFIX = 'fleet_v1_layout_order_';
@@ -121,23 +121,13 @@ export interface CornerMoveControlsProps {
 }
 
 export const CornerMoveControls: React.FC<CornerMoveControlsProps> = ({
-  axis,
-  index,
   total,
-  rowJump = 2,
-  onMoveDelta,
   onDragStart,
   onDragEnd,
   className = '',
 }) => {
   const { lang } = useLanguage();
-  if (total <= 1) return null;
-
-  const isFirst = index <= 0;
-  const isLast = index >= total - 1;
-
-  const btnBase =
-    'w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-sky-300 hover:bg-sky-500/15 disabled:opacity-25 disabled:pointer-events-none transition-colors';
+  if (total <= 1 || !onDragStart) return null;
 
   const dragTitle =
     lang === 'th'
@@ -150,72 +140,18 @@ export const CornerMoveControls: React.FC<CornerMoveControlsProps> = ({
       onClick={(e) => e.stopPropagation()}
       onMouseDown={(e) => e.stopPropagation()}
     >
-      {onDragStart && (
-        <span
-          role="button"
-          tabIndex={0}
-          draggable
-          onDragStart={onDragStart}
-          onDragEnd={onDragEnd}
-          title={dragTitle}
-          aria-label={dragTitle}
-          className="w-5 h-6 inline-flex items-center justify-center rounded-md text-slate-400 hover:text-sky-300 cursor-grab active:cursor-grabbing"
-        >
-          <GripVertical className="w-3.5 h-3.5" />
-        </span>
-      )}
-
-      {(axis === 'horizontal' || axis === 'grid') && (
-        <button
-          type="button"
-          disabled={isFirst}
-          onClick={() => onMoveDelta(-1)}
-          title={lang === 'th' ? 'เลื่อนไปทางซ้าย' : 'Di chuyển sang trái'}
-          aria-label={lang === 'th' ? 'เลื่อนไปทางซ้าย' : 'Di chuyển sang trái'}
-          className={btnBase}
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-        </button>
-      )}
-
-      {(axis === 'vertical' || axis === 'grid') && (
-        <button
-          type="button"
-          disabled={isFirst}
-          onClick={() => onMoveDelta(axis === 'grid' ? -rowJump : -1)}
-          title={lang === 'th' ? 'เลื่อนขึ้นบน' : 'Di chuyển lên trên'}
-          aria-label={lang === 'th' ? 'เลื่อนขึ้นบน' : 'Di chuyển lên trên'}
-          className={btnBase}
-        >
-          <ArrowUp className="w-3.5 h-3.5" />
-        </button>
-      )}
-
-      {(axis === 'vertical' || axis === 'grid') && (
-        <button
-          type="button"
-          disabled={isLast}
-          onClick={() => onMoveDelta(axis === 'grid' ? rowJump : 1)}
-          title={lang === 'th' ? 'เลื่อนลงล่าง' : 'Di chuyển xuống dưới'}
-          aria-label={lang === 'th' ? 'เลื่อนลงล่าง' : 'Di chuyển xuống dưới'}
-          className={btnBase}
-        >
-          <ArrowDown className="w-3.5 h-3.5" />
-        </button>
-      )}
-
-      {(axis === 'horizontal' || axis === 'grid') && (
-        <button
-          type="button"
-          disabled={isLast}
-          onClick={() => onMoveDelta(1)}
-          title={lang === 'th' ? 'เลื่อนไปทางขวา' : 'Di chuyển sang phải'}
-          aria-label={lang === 'th' ? 'เลื่อนไปทางขวา' : 'Di chuyển sang phải'}
-          className={btnBase}
-        >
-          <ArrowRight className="w-3.5 h-3.5" />
-        </button>
-      )}
+      <span
+        role="button"
+        tabIndex={0}
+        draggable
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        title={dragTitle}
+        aria-label={dragTitle}
+        className="w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-300 hover:text-cyan-300 hover:bg-cyan-500/15 cursor-grab active:cursor-grabbing transition-colors"
+      >
+        <GripVertical className="w-3.5 h-3.5" />
+      </span>
     </div>
   );
 };
